@@ -2,39 +2,11 @@
 // Canvas 2D, sem biblioteca.
 //
 // O tamanho é fixo em 1080x1920 porque é o formato que o Instagram aceita sem
-// recortar. Em receita customizada o cartão embute o QR de importação, então quem
-// recebe a imagem consegue abrir a receita — é o que faz o compartilhamento valer.
+// recortar.
 
 import { escapeHtml, formatDateBR, clicksToGrindLevel } from './formato.js';
-import { buildRecipeShareUrl, generateRecipeQR, roundRectPath, qrDrawSize, drawQRCodeOnCanvas } from './compartilhar.js';
 import { getBrewSummary, getCurrentRecipe } from './estado.js';
 import { getRatings } from './avaliacao.js';
-import { getCurrentCustomRawData } from './receitas-custom.js';
-
-const LEGENDA_QR = 'Aponte a câmera para importar esta receita';
-
-// Largura do painel do QR e corpo da legenda.
-//
-// O painel era dimensionado só pelo QR (lado + 120). Como o QR encolhe quando
-// sobra pouco espaço vertical, a legenda — que tem largura fixa — passava a ser
-// mais larga que o quadro e vazava pelas laterais. Agora o painel considera os
-// dois, e se nem o canvas inteiro comportar o texto, a fonte cede.
-function ajustarLegendaQR(ctx, legenda, ladoQR, larguraCanvas) {
-    const margemLateral = 40;   // respiro entre o painel e a borda do cartão
-    const padding = 40;         // respiro entre o texto e a borda do painel
-    const painelMax = larguraCanvas - margemLateral * 2;
-
-    let fonte = 28;
-    const larguraCom = f => {
-        ctx.font = `700 ${f}px system-ui, sans-serif`;
-        return ctx.measureText(legenda).width;
-    };
-    while (fonte > 18 && larguraCom(fonte) + padding * 2 > painelMax) fonte -= 1;
-
-    const panelW = Math.min(painelMax,
-        Math.max(ladoQR + 120, Math.ceil(larguraCom(fonte)) + padding * 2));
-    return { fonte, panelW };
-}
 
 // maxLines (opcional): corta o texto com reticências em vez de deixar
 // um campo longo empurrar o resto do card para fora do canvas
@@ -254,39 +226,11 @@ function generateShareImage() {
 
     let chartY = Math.max(leftBottomY, rightBottomY) + 30;
 
-    // QR de importação: só faz sentido para receitas customizadas — as oficiais
-    // (Hoffmann, Kasuya etc.) já vêm embutidas em qualquer instalação do app.
-    const isCustomRecipe = !!recipe.isCustom;
-
-    // Gera o QR antes de medir: o painel só é reservado se ele realmente existir
-    let qrObj = null;
-    let rawData = null;
-    if (isCustomRecipe) {
-        rawData = getCurrentCustomRawData();
-        if (rawData) {
-            try { qrObj = generateRecipeQR(buildRecipeShareUrl(rawData).url); }
-            catch (e) { qrObj = null; }
-        }
-    }
-
     const footerY = H - 55;
     // labelPad cobre os rótulos, que ficam a radius+55 do centro mais a altura da fonte
     const labelPad = 88;
     const raioMin = 125;
-    const alturaLegendaQR = 96;
-
-    // Reparte o espaço abaixo dos detalhes entre o radar e o painel do QR.
-    // O QR tem prioridade: abaixo de ~4 pixels por módulo nenhuma câmera o lê,
-    // enquanto o radar continua compreensível menor. Antes o radar tinha a
-    // preferência e era empurrado para cima, invadindo o bloco de detalhes.
-    const espacoLivre = footerY - 40 - chartY;
-    const radarMinimo = raioMin * 2 + labelPad * 2;
-    const tetoQR = Math.max(0, espacoLivre - radarMinimo - 46 - alturaLegendaQR);
-    const ladoQR = qrObj ? qrDrawSize(qrObj, Math.min(430, tetoQR)) : 0;
-    const qrPanelH = qrObj ? ladoQR + alturaLegendaQR : 0;
-    // Espaço reservado embaixo: painel do QR, ou só o aviso de receita longa demais
-    const reservado = qrObj ? qrPanelH + 46 : (rawData ? 86 : 0);
-    const chartBottom = footerY - 40 - reservado;
+    const chartBottom = footerY - 40;
 
     // O radar usa o que sobrou, sem nunca subir para cima dos detalhes
     const chartRadius = Math.max(raioMin, Math.min(340, Math.floor((chartBottom - chartY - labelPad * 2) / 2)));
@@ -302,38 +246,6 @@ function generateShareImage() {
     ctx.fillStyle = '#a08b76';
     ctx.font = '500 22px system-ui, sans-serif';
     ctx.fillText('MÉDIA', W / 2, chartCenterY + 24);
-
-    if (qrObj) {
-        // QR centralizado com a chamada embaixo: o código precisa ser grande o
-        // bastante para ser lido, e é ele que manda no layout do painel.
-        const legenda = ajustarLegendaQR(ctx, LEGENDA_QR, ladoQR, W);
-        const panelW = legenda.panelW;
-        const panelX = Math.round((W - panelW) / 2);
-        const panelY = footerY - 40 - qrPanelH;
-
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.045)';
-        roundRectPath(ctx, panelX, panelY, panelW, qrPanelH, 30);
-        ctx.fill();
-        ctx.strokeStyle = 'rgba(201, 168, 118, 0.32)';
-        ctx.lineWidth = 2;
-        ctx.stroke();
-
-        const qrX = Math.round((W - ladoQR) / 2);
-        const qrY = panelY + 24;
-        drawQRCodeOnCanvas(ctx, qrObj, qrX, qrY, ladoQR);
-
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'alphabetic';
-        ctx.fillStyle = '#e8be6e';
-        ctx.font = `700 ${legenda.fonte}px system-ui, sans-serif`;
-        ctx.fillText(LEGENDA_QR, W / 2, qrY + ladoQR + 46);
-    } else if (rawData) {
-        ctx.fillStyle = '#8a7360';
-        ctx.font = '500 24px system-ui, sans-serif';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'alphabetic';
-        wrapCanvasText(ctx, 'Receita longa demais para gerar o QR de importação', W / 2, footerY - 70, W - 200, 30);
-    }
 
     // Rodapé — URL do site, sempre ancorado na base do canvas
     ctx.fillStyle = '#8a7360';
@@ -384,5 +296,4 @@ async function shareImage() {
 
 export {
     drawRadarChart, wrapCanvasText, generateShareImage, downloadShareImage, shareImage,
-    ajustarLegendaQR, LEGENDA_QR,
 };
