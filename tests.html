@@ -37,6 +37,8 @@ import { escapeHtml, clicksToGrindLevel, formatTime, parseTimeToSeconds, formatR
 import { renderRecipeSteps, getRecipeTemp, buildCustomRecipeObject, temMeta, normalizeCustomRecipe } from './js/receitas.js';
 import { deviceData } from './js/receitas-dados.js';
 import { toBase64Url, buildRecipeShareUrl, decodeRecipeFromParam, generateRecipeQR } from './js/compartilhar.js';
+import { montarConteudo, serializar, montarArquivo, lerArquivo, decidir, mesclar, lerRetornoLogin } from './js/sincronia.js';
+import { CLIENT_ID } from './js/drive.js';
 
 let ok = 0, fail = 0, grupoAtual = '', falhasDoGrupo = [], testesDoGrupo = 0;
 const saida = document.getElementById('saida');
@@ -88,6 +90,7 @@ async function iniciarBateria() {
         clampToInput, renderRecipeSteps, getRecipeTemp, buildCustomRecipeObject, temMeta,
         normalizeCustomRecipe, deviceData, toBase64Url, buildRecipeShareUrl,
         decodeRecipeFromParam, generateRecipeQR,
+        montarConteudo, serializar, montarArquivo, lerArquivo, decidir, mesclar, lerRetornoLogin,
     };
     // Sem isto uma exceção no meio da bateria interrompia tudo e o placar ficava
     // parado em "Carregando…" — parecia travamento, não falha.
@@ -823,6 +826,207 @@ async function rodar(A) {
         d.querySelector('[data-acao="alternarTema"]')
             .dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
         t('volta ao tema original', d.documentElement.getAttribute('data-theme') === antes);
+    }
+
+    // ---------- Sincronia com o Google Drive ----------
+    const C = (config, receitas) => ({ config, receitas });
+    const rUma = { id: 'custom-1', device: 'v60', name: 'Uma' };
+    const rDuas = { id: 'custom-2', device: 'v60', name: 'Duas' };
+    const rUmaEditada = { ...rUma, name: 'Uma editada' };
+
+    grupo('Sincronia: quem ganha');
+    {
+        const S = A.serializar;
+        const base = S(C({ water: '500' }, [rUma]));
+        const comDuas = S(C({ water: '500' }, [rUma, rDuas]));
+        const outra = S(C({ water: '300' }, [rUma]));
+        t('sem arquivo no Drive: cria', A.decidir({ base: null, local: base, remoto: null }) === 'criar');
+        t('nada mudou: nada', A.decidir({ base, local: base, remoto: base }) === 'nada');
+        t('só o celular mudou: sobe', A.decidir({ base, local: comDuas, remoto: base }) === 'subir');
+        t('só o Drive mudou: baixa', A.decidir({ base, local: base, remoto: comDuas }) === 'baixar');
+        t('os dois mudaram: mescla', A.decidir({ base, local: comDuas, remoto: outra }) === 'mesclar');
+        t('os dois mudaram para o mesmo: iguala', A.decidir({ base, local: comDuas, remoto: comDuas }) === 'igualar');
+        t('primeira vez do aparelho, Drive diferente: mescla',
+          A.decidir({ base: null, local: base, remoto: comDuas }) === 'mesclar');
+        t('primeira vez do aparelho, os dois iguais: iguala',
+          A.decidir({ base: null, local: base, remoto: base }) === 'igualar');
+    }
+
+    grupo('Sincronia: mesclar não perde receita');
+    {
+        const m = A.mesclar(C({ water: '300' }, [rUmaEditada]), C({ water: '500' }, [rUma, rDuas]), false);
+        t('a união tem as duas receitas', m.receitas.length === 2, JSON.stringify(m.receitas));
+        t('na mesma receita vale a do celular', m.receitas.find(r => r.id === 'custom-1').name === 'Uma editada');
+        t('depois da primeira vez, os valores da tela são os do celular', m.config.water === '300');
+        const p = A.mesclar(C({ water: '300' }, []), C({ water: '500' }, [rDuas]), true);
+        t('na primeira vez, os valores da tela vêm do Drive', p.config.water === '500');
+        t('na primeira vez, as receitas do Drive chegam ao aparelho vazio', p.receitas.length === 1);
+        t('sem valores no Drive, ficam os do celular',
+          A.mesclar(C({ water: '300' }, []), C(null, []), true).config.water === '300');
+    }
+
+    grupo('Sincronia: o arquivo do Drive');
+    {
+        const S = A.serializar;
+        const conteudo = C({ water: '500' }, [rUma]);
+        const arquivo = A.montarArquivo(conteudo, new Date('2026-11-28T12:00:00Z'));
+        t('ida e volta do arquivo', S(A.lerArquivo(arquivo)) === S(conteudo));
+        t('o arquivo é indentado, para ler no Drive', arquivo.includes('\n  "receitas"'));
+        t('o arquivo diz a hora da alteração', JSON.parse(arquivo).alteradoEm === '2026-11-28T12:00:00.000Z');
+        const recusa = texto => { try { A.lerArquivo(texto); return false; } catch (e) { return true; } };
+        t('recusa JSON quebrado', recusa('{'));
+        t('recusa lista no lugar do objeto', recusa('[]'));
+        t('recusa arquivo sem lista de receitas', recusa('{"config":{}}'));
+        t('recusa receita sem id', recusa('{"receitas":[{"device":"v60","name":"x"}]}'));
+        t('recusa receita nula', recusa('{"receitas":[null]}'));
+        t('valores da tela que não são objeto viram null',
+          A.lerArquivo('{"config":[1],"receitas":[]}').config === null);
+        t('celular sem nada gravado vira conteúdo vazio',
+          S(A.montarConteudo(null, null)) === S(C(null, [])));
+        t('lixo no celular não quebra a leitura', S(A.montarConteudo('{', 'x')) === S(C(null, [])));
+    }
+
+    grupo('Sincronia: retorno do login');
+    {
+        const agora = 1000000;
+        const retorno = A.lerRetornoLogin('#access_token=abc&token_type=Bearer&expires_in=3599&state=xyz', 'xyz', agora);
+        t('lê o token', retorno && retorno.token === 'abc', JSON.stringify(retorno));
+        t('vence um minuto antes do que o Google diz', retorno && retorno.expiraEm === agora + (3599 - 60) * 1000);
+        t('state diferente é recusado',
+          A.lerRetornoLogin('#access_token=abc&state=outro', 'xyz').erro === 'state_invalido');
+        t('sem state guardado é recusado',
+          A.lerRetornoLogin('#access_token=abc&state=xyz', null).erro === 'state_invalido');
+        t('erro do Google chega como erro',
+          A.lerRetornoLogin('#error=interaction_required&state=xyz', 'xyz').erro === 'interaction_required');
+        t('link de receita não é retorno de login', A.lerRetornoLogin('#r=abc', 'xyz') === null);
+        t('sem fragmento, nada', A.lerRetornoLogin('', 'xyz') === null);
+    }
+
+    grupo('Barra do Drive só aparece com o ID do cliente');
+    {
+        const d = document.getElementById('app').contentDocument;
+        t('escondida sem ID, visível com ID',
+          (CLIENT_ID === '') === d.getElementById('drive-bar').classList.contains('hidden'),
+          `CLIENT_ID ${CLIENT_ID ? 'preenchido' : 'vazio'}`);
+    }
+
+    // Um Drive de mentira dentro do iframe: troca o fetch do app por um que guarda
+    // o arquivo em memória. Exercita o caminho inteiro — procurar, criar, baixar,
+    // atualizar, aplicar na tela — sem tocar no Google.
+    grupo('Sincronia com um Drive de mentira');
+    {
+        const d = document.getElementById('app').contentDocument;
+        const w = document.getElementById('app').contentWindow;
+        const clicar = acao => d.querySelector(`[data-acao="${acao}"]`)
+            .dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
+        const mudar = el => el.dispatchEvent(new w.Event('change', { bubbles: true }));
+        const estadoAntes = w.localStorage.getItem('brewcalc-drive');
+        const fetchOriginal = w.fetch;
+
+        const drive = { arquivo: null, chamadas: [], meta: '' };
+        const responder = (corpo, status = 200) =>
+            new w.Response(typeof corpo === 'string' ? corpo : JSON.stringify(corpo), { status });
+        w.fetch = async (url, opcoes = {}) => {
+            const u = new URL(url);
+            const metodo = opcoes.method || 'GET';
+            drive.chamadas.push(`${metodo} ${u.host}${u.pathname}`);
+            if (!String((opcoes.headers || {}).Authorization).startsWith('Bearer ')) return responder({}, 401);
+            if (u.pathname === '/drive/v3/about') return responder({ user: { emailAddress: 'teste@exemplo.com' } });
+            if (metodo === 'GET' && u.pathname === '/drive/v3/files') {
+                return responder({ files: drive.arquivo ? [{ id: 'arq1' }] : [] });
+            }
+            if (metodo === 'GET' && u.pathname === '/drive/v3/files/arq1') return responder(drive.arquivo);
+            if (metodo === 'POST' && u.pathname === '/upload/drive/v3/files') {
+                const partes = opcoes.body.split('\r\n\r\n');
+                drive.meta = partes[1];
+                drive.arquivo = partes[2].split('\r\n--')[0];
+                return responder({ id: 'arq1' });
+            }
+            if (metodo === 'PATCH' && u.pathname === '/upload/drive/v3/files/arq1') {
+                drive.arquivo = opcoes.body;
+                return responder({ id: 'arq1' });
+            }
+            return responder({}, 404);
+        };
+        const gravarToken = expiraEm => w.localStorage.setItem('brewcalc-drive', JSON.stringify({
+            ...JSON.parse(w.localStorage.getItem('brewcalc-drive') || '{}'),
+            entrou: true, token: 'token-falso', expiraEm,
+        }));
+
+        try {
+            w.localStorage.removeItem('brewcalc-drive');
+            gravarToken(Date.now() + 3600 * 1000);
+
+            await w.BrewCalc.sincronizarDrive();
+            t('sem arquivo, a primeira sincronia cria um', drive.chamadas.includes('POST www.googleapis.com/upload/drive/v3/files'),
+              drive.chamadas.join(' | '));
+            t('com o nome BrewCalc.json', drive.meta.includes('"name":"BrewCalc.json"'), drive.meta);
+            t('levando os valores da tela', drive.arquivo && JSON.parse(drive.arquivo).config.water === d.getElementById('water').value);
+            t('guarda o e-mail da conta',
+              JSON.parse(w.localStorage.getItem('brewcalc-drive')).email === 'teste@exemplo.com');
+            t('a barra diz que sincronizou', d.getElementById('drive-status').textContent.includes('sincronizado'),
+              d.getElementById('drive-status').textContent);
+            t('a barra oferece sair', d.getElementById('drive-btn').dataset.modo === 'sair');
+
+            // Outro aparelho grava uma receita no arquivo
+            const doOutro = JSON.parse(drive.arquivo);
+            doOutro.receitas.push({
+                id: 'custom-drive-teste', device: d.getElementById('device').value, name: 'Veio do Drive',
+                refCoffee: 20, refWater: 300, clicksDefault: 18, tempC: 93,
+                steps: [{ time: '0:00', amount: 300, desc: 'Tudo de uma vez' }],
+            });
+            drive.arquivo = JSON.stringify(doOutro);
+            await w.BrewCalc.sincronizarDrive();
+            t('a receita do outro aparelho chega ao celular',
+              (w.localStorage.getItem('brewcalc-custom-recipes') || '').includes('custom-drive-teste'));
+            t('e aparece no seletor sem recarregar',
+              Array.from(d.getElementById('recipe').options).some(o => o.textContent.includes('Veio do Drive')));
+
+            // O celular muda um valor da tela
+            clicar('aguaMais');
+            await w.BrewCalc.sincronizarDrive();
+            t('mudança no celular sobe para o Drive',
+              JSON.parse(drive.arquivo).config.water === d.getElementById('water').value,
+              `${JSON.parse(drive.arquivo).config.water} vs ${d.getElementById('water').value}`);
+            t('atualizando o mesmo arquivo, sem criar outro',
+              drive.chamadas.filter(c => c.startsWith('POST')).length === 1
+              && drive.chamadas.includes('PATCH www.googleapis.com/upload/drive/v3/files/arq1'));
+
+            const antes = drive.chamadas.length;
+            await w.BrewCalc.sincronizarDrive();
+            t('sem mudança, não envia nada',
+              !drive.chamadas.slice(antes).some(c => /^(POST|PATCH)/.test(c)), drive.chamadas.slice(antes).join(' | '));
+
+            const antesDoVencido = drive.chamadas.length;
+            gravarToken(Date.now() - 1000);
+            await w.BrewCalc.sincronizarDrive();
+            t('token vencido não chama o Drive', drive.chamadas.length === antesDoVencido);
+            t('e a barra pede para entrar de novo', d.getElementById('drive-btn').dataset.modo === 'entrar'
+              && d.getElementById('drive-status').textContent.includes('entre de novo'),
+              d.getElementById('drive-status').textContent);
+
+            gravarToken(Date.now() + 3600 * 1000);
+            drive.arquivo = '{"receitas":"isto não é lista"}';
+            const receitasAntes = w.localStorage.getItem('brewcalc-custom-recipes');
+            await w.BrewCalc.sincronizarDrive();
+            t('arquivo estragado no Drive não apaga as receitas do celular',
+              w.localStorage.getItem('brewcalc-custom-recipes') === receitasAntes);
+            t('e a barra mostra a falha', d.getElementById('drive-status').textContent.includes('falhou'),
+              d.getElementById('drive-status').textContent);
+        } finally {
+            // Volta tudo: fetch de verdade, estado do Drive, água e a receita de teste
+            w.fetch = fetchOriginal;
+            if (estadoAntes === null) w.localStorage.removeItem('brewcalc-drive');
+            else w.localStorage.setItem('brewcalc-drive', estadoAntes);
+            clicar('aguaMenos');
+            const seletor = d.getElementById('recipe');
+            if (Array.from(seletor.options).some(o => o.value === 'custom-drive-teste')) {
+                seletor.value = 'custom-drive-teste';
+                mudar(seletor);
+                w.confirm = () => true;
+                clicar('excluirReceita');
+            }
+        }
     }
 
     grupo('Helpers de tempo e moagem');

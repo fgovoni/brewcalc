@@ -11,11 +11,12 @@ Uma calculadora interativa e aplicativo de avaliação para receitas de café co
 - **Calculadora de Preparo**: Suporte para V60, Chemex, Kalita Wave, Origami, Prensa Francesa e AeroPress. Cada passo mostra **quanto despejar e qual o alvo acumulado na balança** — e a soma dos despejos sempre fecha exatamente no total, em qualquer volume.
 - **Escala fiel**: parta da dose original do autor e ajuste água, café ou proporção; os três permanecem coerentes entre si. A proporção aceita decimais (1:16.7 é 1:16.7, não 1:17) e a que você escolher sobrevive à troca de receita, com a oficial a um toque de distância.
 - **Receitas de Campeões**: Inclui métodos consagrados como o 4:6 de Tetsu Kasuya (com controles dedicados de força e balanço) e as técnicas de James Hoffmann.
-- **Receitas Customizadas**: Crie, edite e salve (via LocalStorage) suas próprias receitas e passos de extração.
+- **Receitas Customizadas**: Crie, edite e salve suas próprias receitas e passos de extração. Ficam no aparelho e, se você entrar com Google, também no seu Drive.
 - **Assistente de Extração (Timer)**: Acompanhamento passo a passo de cada despejo, com contagem regressiva de 3 segundos antes da largada, beep e vibração a cada etapa e tela mantida acesa durante todo o preparo.
 - **Avaliação Sensorial**: Registre notas de prova (Aroma, Doçura, Acidez, Amargor, Sabor, Corpo, Retrogosto) gerando um gráfico de radar interativo, junto de temperatura, moagem e cliques do moedor.
 - **Exportação para Stories**: Gere e baixe imagens otimizadas para Instagram Stories (1080x1920) com os detalhes do preparo, do café e o gráfico de avaliação.
 - **Interface**: Design responsivo, minimalista e com alternância entre Tema Claro e Escuro.
+- **Sincronia com o Google Drive**: entrando com Google, as receitas customizadas e os últimos valores da tela vão para um `BrewCalc.json` no seu Meu Drive, e outro aparelho com a mesma conta recebe as mesmas receitas. O aparelho continua guardando a sua cópia, então sem rede o app abre igual e envia o que mudou quando a rede volta.
 - **Funciona offline**: instalável na tela inicial do celular e abre sem rede — pensado para o uso real, com o aparelho ao lado da balança na cozinha.
 
 ## 🛠️ Tecnologias Utilizadas
@@ -44,9 +45,11 @@ Nenhuma biblioteca, CDN ou fonte remota — e **nenhuma etapa de build**: os mó
 | `js/receitas-custom.js` | Construtor, validação e persistência das receitas do usuário. |
 | `js/avaliacao.js` | Os sete atributos de prova e seus sliders. |
 | `js/tema.js` | Tema claro/escuro. |
+| `js/sincronia.js` | Regras da sincronia com o Drive: quem mudou, como juntar sem perder receita, leitura do arquivo e do retorno do login. Puro. |
+| `js/drive.js` | Login com Google, chamadas à API do Drive e a barra de status. |
 | `js/qr.js` | Gerador de QR vendorizado. Tratar como dependência: trocar o bloco inteiro. |
 
-O único recurso externo é o script de contagem de acessos do [GoatCounter](https://www.goatcounter.com/) — sem cookies e sem dados pessoais. Ele é assíncrono, então o app funciona normalmente se for bloqueado ou falhar; para desligar a analytics, basta remover aquela linha do `<head>`. Fora essa chamada, a página não faz nenhuma requisição depois de carregada.
+O único recurso externo é o script de contagem de acessos do [GoatCounter](https://www.goatcounter.com/) — sem cookies e sem dados pessoais. Ele é assíncrono, então o app funciona normalmente se for bloqueado ou falhar; para desligar a analytics, basta remover aquela linha do `<head>`. Fora essa chamada, a página não faz nenhuma requisição depois de carregada — a não ser para quem entrou com Google, cujo app conversa direto com o Drive (`www.googleapis.com`). O login não carrega script do Google: a página leva à tela de login e o Google devolve o acesso no endereço.
 
 ## 📦 Como Executar
 
@@ -64,9 +67,19 @@ Abra o site e use "Adicionar à tela de início" (Android: menu do Chrome; iOS: 
 
 A atualização é automática: quando há rede, o app busca sempre a versão publicada e só recorre ao cache se a rede falhar. Assim uma correção de receita nunca fica presa numa cópia velha.
 
+### Sincronia com o Google Drive
+
+A barra "Entrar com Google" só aparece com o `CLIENT_ID` preenchido no `js/drive.js`. Para obter um, no [Google Cloud Console](https://console.cloud.google.com/):
+
+1. Crie um projeto e ative a **Google Drive API**.
+2. Configure a tela de consentimento OAuth (tipo Externo).
+3. Em *Credenciais*, crie um **ID do cliente OAuth** do tipo **Aplicativo da Web**, com a origem JavaScript `https://<usuário>.github.io` e o URI de redirecionamento igual ao endereço do app (ex.: `https://<usuário>.github.io/brewcalc/`).
+
+O ID é público; não há chave secreta. O app pede só o escopo `drive.file`, que dá acesso apenas aos arquivos que ele mesmo criou. O acesso vale uma hora; ao abrir o app depois disso, ele passa pelo Google sem pedir nada e volta com um acesso novo, desde que o navegador continue logado.
+
 ## 🧪 Testes
 
-`tests.html` roda no navegador, sem build nem dependências — sirva a pasta e abra o arquivo. São 854 testes em duas camadas:
+`tests.html` roda no navegador, sem build nem dependências — sirva a pasta e abra o arquivo. São 904 testes em duas camadas:
 
-- **Lógica pura**, importada direto dos módulos: a soma dos despejos fechando no alvo em todas as receitas e volumes, o arredondamento da proporção, a escala das doses, a ida e volta do link de compartilhamento e a rejeição de payloads de importação malformados.
-- **Tela**, contra o `index.html` real num iframe: que todo `data-acao` declarado no HTML resolve para uma função (e o inverso, que não há ação órfã no mapa), que um clique de verdade atravessa a delegação e chega ao efeito esperado, e a regressão da dose original do autor ao trocar de aparelho.
+- **Lógica pura**, importada direto dos módulos: a soma dos despejos fechando no alvo em todas as receitas e volumes, o arredondamento da proporção, a escala das doses, a ida e volta do link de compartilhamento a rejeição de payloads de importação malformados e as regras da sincronia com o Drive.
+- **Tela**, contra o `index.html` real num iframe: que todo `data-acao` declarado no HTML resolve para uma função (e o inverso, que não há ação órfã no mapa), que um clique de verdade atravessa a delegação e chega ao efeito esperado, a regressão da dose original do autor ao trocar de aparelho e a sincronia de ponta a ponta contra um Drive de mentira.

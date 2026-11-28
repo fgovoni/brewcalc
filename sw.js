@@ -6,7 +6,7 @@
 // no cache se ela falhar — online você sempre vê a versão publicada; offline, a
 // última que funcionou.
 
-const CACHE = 'brewcalc-v2';
+const CACHE = 'brewcalc-v3';
 
 // O app inteiro cabe nesta lista: o HTML, a folha de estilo, os módulos, o manifesto
 // e os ícones. Módulo novo em js/ precisa entrar aqui, senão o app deixa de abrir
@@ -27,6 +27,8 @@ const ARQUIVOS = [
     './js/avaliacao.js',
     './js/cartao.js',
     './js/tema.js',
+    './js/sincronia.js',
+    './js/drive.js',
     './js/app.js',
     './manifest.webmanifest',
     './icon.svg',
@@ -60,8 +62,9 @@ self.addEventListener('fetch', evento => {
     // Só GET entra em cache
     if (req.method !== 'GET') return;
 
-    // Deixa passar direto o que é de outra origem — sobretudo a contagem de acessos
-    // do GoatCounter, que não deve ser cacheada nem enfileirada para depois
+    // Deixa passar direto o que é de outra origem — a contagem de acessos do
+    // GoatCounter e as chamadas ao Google Drive, que não devem ser cacheadas nem
+    // enfileiradas para depois
     if (new URL(req.url).origin !== self.location.origin) return;
 
     // Navegação (abrir o app): rede primeiro, cache como rede de segurança

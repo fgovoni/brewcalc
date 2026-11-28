@@ -1,13 +1,16 @@
 // Receitas criadas pelo usuário: construtor, validação e persistência.
 //
-// Ficam no localStorage, que é o único armazenamento do app — não há conta nem
-// servidor. Por isso normalizeCustomRecipe existe: receita salva por uma versão
-// antiga precisa continuar abrindo, e migrar em silêncio é melhor do que perder.
+// Ficam no localStorage, de onde o app sempre lê — é o que o deixa abrir sem
+// rede. Quem entrou com Google tem uma cópia no Drive, mantida por drive.js. Por
+// isso normalizeCustomRecipe existe: receita salva por uma versão antiga (ou
+// vinda do Drive, gravada por outro aparelho) precisa continuar abrindo, e migrar
+// em silêncio é melhor do que perder.
 
 import { clicksToGrindLevel, escapeHtml, formatTime, parseTimeToSeconds } from './formato.js';
 import { deviceData } from './receitas-dados.js';
 import { normalizeCustomRecipe, temMeta } from './receitas.js';
 import { clearRecipe } from './timer.js';
+import { avisarMudancaLocal } from './drive.js';
 
 // Salvar ou excluir receita muda o que a tela precisa mostrar, mas quem sabe
 // redesenhar é o app. Chamar update() daqui criaria import circular entre este
@@ -37,6 +40,7 @@ function saveCustomRecipes() {
     try {
         localStorage.setItem('brewcalc-custom-recipes', JSON.stringify(customRecipes));
     } catch (e) { /* localStorage indisponível — ignora silenciosamente */ }
+    avisarMudancaLocal();
 }
 
 function addCustomStepRow(time, amount, desc) {

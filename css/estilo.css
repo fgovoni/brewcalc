@@ -402,6 +402,17 @@ input:focus-visible, select:focus-visible, button:focus-visible {
 .custom-recipe-delete { color: var(--red-light) !important; }
 .custom-recipe-delete:hover { color: var(--red) !important; }
 
+/* Sincronia com o Drive: discreta no fim da página, nas duas abas */
+.drive-bar {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    margin: 8px 4px 24px; font-size: 12px; color: var(--muted-light);
+}
+.drive-status { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Fora do cartão o fundo do tema claro é laranja, e as cores de destaque dele
+   também: só as de texto contrastam nos dois temas */
+.drive-bar .copy-btn { flex-shrink: 0; color: var(--text); text-decoration: underline; }
+.drive-bar .copy-btn:hover { color: var(--text); }
+
 .custom-step-row {
     background: var(--panel);
     border-radius: 16px;

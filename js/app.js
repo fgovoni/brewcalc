@@ -33,6 +33,7 @@ import {
 import { ratingLabels, buildRatingSliders, onRatingInput, getRatings } from './avaliacao.js';
 import { drawRadarChart, generateShareImage, downloadShareImage, shareImage } from './cartao.js';
 import { toggleTheme, syncThemeToggleIcon } from './tema.js';
+import { iniciarDrive, sincronizarDrive, avisarMudancaLocal, acaoDrive } from './drive.js';
 
 
 
@@ -189,6 +190,7 @@ function saveSettings() {
             ratioTouched: razaoFoiTocada()
         }));
     } catch (e) { /* localStorage indisponível (ex: modo privado) — ignora silenciosamente */ }
+    avisarMudancaLocal();
 }
 
 function loadSettings() {
@@ -647,6 +649,7 @@ function confirmImport() {
 const ACOES = {
     // Cabeçalho e abas
     alternarTema: () => toggleTheme(),
+    drive: () => acaoDrive(),
     abaCalculadora: () => switchTab('calc'),
     abaAvaliacao: () => switchTab('review'),
 
@@ -730,7 +733,7 @@ document.addEventListener('change', e => {
 // Só o que precisa da tela viva entra aqui: a lógica pura o tests.html importa
 // direto dos módulos, que é onde ela deve ser exercitada. ACOES é o que permite
 // varrer todo [data-acao] do HTML e conferir que cada controle resolve.
-window.BrewCalc = { ACOES, onDeviceChange };
+window.BrewCalc = { ACOES, onDeviceChange, sincronizarDrive };
 
 // ---------- Service worker: faz o app abrir sem rede ----------
 // Só registra em contexto seguro (https ou localhost); em file:// os navegadores
@@ -758,6 +761,14 @@ buildRatingSliders();
 loadCustomRecipes();
 loadSettings();
 update('load');
+// Antes do checkImportFromUrl: o retorno do login também chega no fragmento do
+// endereço, e o drive.js o tira de lá antes que alguém o leia como outra coisa.
+// Quando o Drive traz dados de outro aparelho, a tela recarrega como na abertura.
+iniciarDrive(() => {
+    loadCustomRecipes();
+    loadSettings();
+    update('load');
+});
 checkImportFromUrl();
 
 // A URL do QR muda só o fragmento (#r=...). Se o app já estiver aberto na aba que
