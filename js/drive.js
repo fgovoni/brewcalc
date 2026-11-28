@@ -19,7 +19,7 @@ import {
 // ID do cliente OAuth criado no Google Cloud Console. É público por natureza (vai
 // no endereço do login); o que protege a conta é a lista de endereços de retorno
 // cadastrada lá. Vazio = sincronia desligada e barra escondida.
-const CLIENT_ID = '';
+const CLIENT_ID = '816520225310-t5dufmcejgk209gonpg0pr4etfsh4c88.apps.googleusercontent.com';
 
 // drive.file: o app só enxerga os arquivos que ele mesmo criou, nunca o resto do Drive
 const ESCOPO = 'https://www.googleapis.com/auth/drive.file';
