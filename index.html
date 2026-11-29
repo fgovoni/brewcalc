@@ -135,6 +135,16 @@
                     </div>
                 </div>
             </div>
+
+            <div id="camara-campo" class="camara-campo hidden">
+                <label for="camara-input" class="field-label-inline">Cabe na câmara (ml de água)</label>
+                <div class="stepper">
+                    <button type="button" aria-label="Diminuir capacidade da câmara em 10ml" data-acao="camaraMenos">−</button>
+                    <input type="number" id="camara-input" min="50" max="400" step="10" inputmode="numeric" value="180" data-entrada="camaraDigitada">
+                    <button type="button" aria-label="Aumentar capacidade da câmara em 10ml" data-acao="camaraMais">+</button>
+                </div>
+                <p id="camara-aviso" class="slider-hint camara-aviso"></p>
+            </div>
             </div>
         </div>
 

@@ -34,7 +34,7 @@ carregado no iframe. Precisa ser servido por http(s): módulo ES não abre por <
 // Importa o que é puro sem passar pelo app: se um teste de cálculo quebrar, o
 // problema está no módulo, não na tela.
 import { escapeHtml, clicksToGrindLevel, formatTime, parseTimeToSeconds, formatRatio, clampToInput } from './js/formato.js';
-import { renderRecipeSteps, getRecipeTemp, buildCustomRecipeObject, temMeta, normalizeCustomRecipe } from './js/receitas.js';
+import { renderRecipeSteps, passosComBypass, getRecipeTemp, buildCustomRecipeObject, temMeta, normalizeCustomRecipe } from './js/receitas.js';
 import { deviceData } from './js/receitas-dados.js';
 import { toBase64Url, buildRecipeShareUrl, decodeRecipeFromParam, generateRecipeQR } from './js/compartilhar.js';
 import { montarConteudo, serializar, montarArquivo, lerArquivo, decidir, mesclar, lerRetornoLogin } from './js/sincronia.js';
@@ -87,7 +87,7 @@ async function iniciarBateria() {
     }
     const API = {
         escapeHtml, clicksToGrindLevel, formatTime, parseTimeToSeconds, formatRatio,
-        clampToInput, renderRecipeSteps, getRecipeTemp, buildCustomRecipeObject, temMeta,
+        clampToInput, renderRecipeSteps, passosComBypass, getRecipeTemp, buildCustomRecipeObject, temMeta,
         normalizeCustomRecipe, deviceData, toBase64Url, buildRecipeShareUrl,
         decodeRecipeFromParam, generateRecipeQR,
         montarConteudo, serializar, montarArquivo, lerArquivo, decidir, mesclar, lerRetornoLogin,
@@ -185,6 +185,60 @@ async function rodar(A) {
         mostrar('Kasuya · 250ml · equilibrado · 4 despejos de força\n' +
             d.map(s => `  despeje ${s.pour}g   →   alvo ${s.target}g`).join('\n') +
             `\n  soma dos despejos = ${soma}g`);
+    }
+
+    // ---------- Bypass: câmara menor que a água ----------
+    // A YuroPress (genérica de AeroPress) leva o pó e ~180ml. Acima disso a receita é
+    // preparada com a água que cabe e o resto vai direto na xícara.
+    grupo('Bypass quando a câmara não comporta a água');
+    {
+        const sinal = s => s.map(p => `${p.time}|${p.desc}`).join('\n');
+        for (const [rk, r] of Object.entries(A.deviceData.aeropress.recipes)) {
+            for (const water of [150, 180, 181, 200, 250, 300, 333, 400]) {
+                const coffee = water / r.ratio;
+                const montar = w => r.buildSteps(coffee, w);
+                const steps = A.passosComBypass(montar, coffee, water, 180);
+                const despejos = steps.filter(s => s.pour !== undefined);
+                const rot = `${rk} água=${water}`;
+                const soma = despejos.reduce((a, s) => a + s.pour, 0);
+                t(`soma == água ${rot}`, soma === water, `soma=${soma}`);
+                let acc = 0, coerente = true;
+                despejos.forEach(d => { acc += d.pour; if (acc !== d.target) coerente = false; });
+                t(`alvos coerentes ${rot}`, coerente);
+                const bypass = despejos.filter(d => d.desc.includes('Bypass'));
+                if (water <= 180) {
+                    t(`sem bypass quando cabe ${rot}`, bypass.length === 0);
+                    t(`igual à receita sem câmara ${rot}`,
+                      sinal(steps) === sinal(A.renderRecipeSteps(montar(water), coffee, water)));
+                    continue;
+                }
+                t(`um bypass no fim ${rot}`, bypass.length === 1 && despejos[despejos.length - 1] === bypass[0]);
+                t(`bypass é o excedente ${rot}`, bypass[0].pour === water - 180, `bypass=${bypass[0].pour}`);
+                const naCamara = despejos[despejos.length - 2].target;
+                t(`câmara enche até 180 ${rot}`, naCamara === 180, `câmara=${naCamara}`);
+                const tempos = steps.map(s => A.parseTimeToSeconds(s.time));
+                t(`bypass depois do último passo ${rot}`,
+                  tempos[tempos.length - 1] === Math.max(...tempos.slice(0, -1)) + 30);
+            }
+        }
+        // As frações do autor se mantêm dentro da câmara: o bloom do Merikanto é 25%
+        // da água que está nela, não do total
+        const m = A.deviceData.aeropress.recipes.merikanto;
+        const s = A.passosComBypass(w => m.buildSteps(300 / m.ratio, w), 300 / m.ratio, 300, 180)
+            .filter(p => p.pour !== undefined);
+        t('Merikanto 300ml: bloom 45g, final 180g, bypass 120g',
+          s.map(p => p.target).join(',') === '45,180,300', s.map(p => p.target).join(','));
+        const h = A.deviceData.aeropress.recipes.hoffmann;
+        const sh = A.passosComBypass(w => h.buildSteps(200 / h.ratio, w), 200 / h.ratio, 200, 180);
+        t('Hoffmann 200ml: bypass às 3:25, fim da prensa da receita',
+          sh[sh.length - 1].time === '3:25', sh[sh.length - 1].time);
+        mostrar('Merikanto · 300ml · câmara de 180ml\n' +
+            s.map(p => `  despeje ${p.pour}g   →   alvo ${p.target}g`).join('\n'));
+        // Sem capacidade (outros aparelhos) nada muda
+        const v = A.deviceData.v60.recipes.hoffmann;
+        t('sem capacidade, idêntico a renderRecipeSteps',
+          sinal(A.passosComBypass(w => v.buildSteps(30, w), 30, 500, null))
+            === sinal(A.renderRecipeSteps(v.buildSteps(30, 500), 30, 500)));
     }
 
     // ---------- Proporção ----------
@@ -1026,6 +1080,46 @@ async function rodar(A) {
                 w.confirm = () => true;
                 clicar('excluirReceita');
             }
+        }
+    }
+
+    grupo('Câmara da AeroPress na tela');
+    {
+        const d = document.getElementById('app').contentDocument;
+        const w = document.getElementById('app').contentWindow;
+        const clicar = acao => d.querySelector(`[data-acao="${acao}"]`)
+            .dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
+        const mudar = el => el.dispatchEvent(new w.Event('change', { bubbles: true }));
+        const digitar = (el, v) => { el.value = v; el.dispatchEvent(new w.Event('input', { bubbles: true })); };
+        const aparelho = d.getElementById('device');
+        const campo = d.getElementById('camara-campo');
+        const camara = d.getElementById('camara-input');
+        const antes = { device: aparelho.value, camara: camara.value, coffee: d.getElementById('coffee').value };
+        try {
+            aparelho.value = 'v60';
+            mudar(aparelho);
+            t('fora da AeroPress o campo fica escondido', campo.classList.contains('hidden'));
+            aparelho.value = 'aeropress';
+            mudar(aparelho);
+            t('na AeroPress o campo aparece', !campo.classList.contains('hidden'));
+            digitar(camara, '180');
+            digitar(d.getElementById('water'), '300');
+            t('o aviso antecipa o bypass', d.getElementById('camara-aviso').textContent.includes('120ml de bypass'),
+              d.getElementById('camara-aviso').textContent);
+            clicar('calcularReceita');
+            const textos = Array.from(d.querySelectorAll('#steps .step-desc')).map(el => el.textContent);
+            const ultimo = textos[textos.length - 1];
+            t('a receita termina no bypass', ultimo.startsWith('Bypass: despeje 120g — alvo 300g'), ultimo);
+            t('a câmara para em 180g', textos.some(x => x.includes('alvo 180g')), textos.join(' | '));
+            clicar('camaraMais');
+            t('+ soma 10ml na câmara', camara.value === '190', camara.value);
+            t('e a capacidade fica gravada',
+              JSON.parse(w.localStorage.getItem('brewcalc-settings')).camara === '190');
+        } finally {
+            digitar(camara, antes.camara);
+            aparelho.value = antes.device;
+            mudar(aparelho);
+            digitar(d.getElementById('coffee'), antes.coffee);
         }
     }
 

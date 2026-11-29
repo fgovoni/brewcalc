@@ -177,6 +177,10 @@ const deviceData = {
     },
     aeropress: {
         label: 'AeroPress',
+        // O tamanho da câmara varia entre a original e as genéricas: o app pergunta
+        // quanto cabe e manda o excedente para bypass (passosComBypass). É limite do
+        // aparelho, não dado das receitas abaixo, que seguem como o autor publicou.
+        camaraLimitada: true,
         recipes: {
             hoffmann: {
                 label: 'James Hoffmann',

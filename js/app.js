@@ -11,7 +11,7 @@ import {
     formatRatio, clampToInput, formatDateBR, numeroValido, textoValido,
 } from './formato.js';
 import {
-    renderRecipeSteps, getDefaultClicks, getRecipeTemp, getDefaultTemp,
+    passosComBypass, getDefaultClicks, getRecipeTemp, getDefaultTemp,
     buildCustomRecipeObject, temMeta, normalizeCustomRecipe,
 } from './receitas.js';
 import { KASUYA_BALANCE, deviceData } from './receitas-dados.js';
@@ -187,6 +187,7 @@ function saveSettings() {
             coffee: document.getElementById('coffee').value,
             balance: document.getElementById('balance-slider').value,
             strength: document.getElementById('strength-slider').value,
+            camara: document.getElementById('camara-input').value,
             ratioTouched: razaoFoiTocada()
         }));
     } catch (e) { /* localStorage indisponível (ex: modo privado) — ignora silenciosamente */ }
@@ -207,6 +208,7 @@ function loadSettings() {
         if (saved.coffee) document.getElementById('coffee').value = saved.coffee;
         if (saved.balance) document.getElementById('balance-slider').value = saved.balance;
         if (saved.strength) document.getElementById('strength-slider').value = saved.strength;
+        if (saved.camara) document.getElementById('camara-input').value = saved.camara;
         marcarRazaoTocada(saved.ratioTouched);
     } catch (e) {
         populateRecipeSelect('v60');
@@ -285,6 +287,34 @@ function updateRefDoseLine(recipe, roast) {
     el.classList.toggle('hidden', partes.length === 0);
 }
 
+// Capacidade da câmara só existe para aparelho marcado como camaraLimitada; nos
+// demais (e com o campo vazio ou inválido) não há limite e não há bypass.
+function capacidadeDaCamara() {
+    if (!deviceData[document.getElementById('device').value].camaraLimitada) return null;
+    const v = parseInt(document.getElementById('camara-input').value);
+    return v > 0 ? v : null;
+}
+
+function adjustCamara(amount) {
+    const input = document.getElementById('camara-input');
+    const current = parseInt(input.value);
+    input.value = clampToInput(input, (isNaN(current) ? 180 : current) + amount);
+    update('camara');
+}
+
+// Diz antes de calcular quanto vai virar bypass, para ninguém ser surpreendido no
+// último passo do timer
+function updateCamara() {
+    const limitada = !!deviceData[document.getElementById('device').value].camaraLimitada;
+    document.getElementById('camara-campo').classList.toggle('hidden', !limitada);
+    if (!limitada) return;
+    const cap = capacidadeDaCamara();
+    const agua = Math.round(parseFloat(document.getElementById('water').value) || 0);
+    document.getElementById('camara-aviso').textContent = cap && agua > cap
+        ? `${cap}ml na câmara e ${agua - cap}ml de bypass: água quente direto na xícara, depois de prensar.`
+        : 'Se a água passar disso, o excedente vira bypass, direto na xícara depois de prensar.';
+}
+
 function update(source) {
     if (document.getElementById('recipe').value === '__custom_new__') return;
     clearRecipe();
@@ -341,6 +371,7 @@ function update(source) {
     document.getElementById('recipe-note').innerText = recipe.note;
     updateRefDoseLine(recipe, roast);
     updateOfficialRatioButton(recipe);
+    updateCamara();
 
     const kasuyaPanel = document.getElementById('kasuya-controls');
     if (recipe.hasKasuyaControls) {
@@ -411,17 +442,18 @@ function generateRecipe() {
     `;
     stepsContainer.appendChild(summaryEl);
 
-    // buildSteps devolve DESCRITORES (alvos acumulados); renderRecipeSteps faz o
-    // arredondamento num lugar só, garantindo que os despejos somem o alvo final
-    let descritores;
+    // buildSteps devolve DESCRITORES (alvos acumulados); renderRecipeSteps (dentro de
+    // passosComBypass) faz o arredondamento num lugar só, garantindo que os despejos
+    // somem o alvo final. A água passada a buildSteps é a da câmara quando há bypass.
+    let montar;
     if (recipe.hasKasuyaControls) {
         const balVal = parseInt(document.getElementById('balance-slider').value);
         const strVal = parseInt(document.getElementById('strength-slider').value);
-        descritores = recipe.buildSteps(coffee, water, balVal, strVal);
+        montar = agua => recipe.buildSteps(coffee, agua, balVal, strVal);
     } else {
-        descritores = recipe.buildSteps(coffee, water);
+        montar = agua => recipe.buildSteps(coffee, agua);
     }
-    const steps = renderRecipeSteps(descritores, coffee, water);
+    const steps = passosComBypass(montar, coffee, water, capacidadeDaCamara());
 
     steps.forEach((s, i) => {
         const el = document.createElement('div');
@@ -680,6 +712,11 @@ const ACOES = {
     cafeMenos: () => adjust('coffee', -1),
     cafeMais: () => adjust('coffee', 1),
     cafeDigitado: () => update('coffee'),
+
+    // Câmara da AeroPress (bypass acima da capacidade)
+    camaraMenos: () => adjustCamara(-10),
+    camaraMais: () => adjustCamara(10),
+    camaraDigitada: () => update('camara'),
 
     // Construtor de receita customizada
     adicionarPasso: () => addCustomStepRow(),

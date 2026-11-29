@@ -4,7 +4,7 @@
 // sustenta a promessa do app: a soma dos despejos fecha exatamente no alvo final,
 // em qualquer volume. Sem DOM, para poder ser exercitado à exaustão pelos testes.
 
-import { escapeHtml } from './formato.js';
+import { escapeHtml, formatTime, parseTimeToSeconds } from './formato.js';
 
 function getDefaultClicks(recipe, roast) {
     if (recipe.clicksByRoast) return recipe.clicksByRoast[roast];
@@ -73,6 +73,34 @@ function renderRecipeSteps(descriptors, coffee, water) {
     });
 }
 
+// Câmara que não comporta a água toda (ex: a YuroPress, genérica de AeroPress, onde
+// cabem o pó e ~180ml). A receita passa a ser preparada com a água que cabe — os
+// despejos do autor se distribuem nela, na mesma ordem e nas mesmas frações — e o
+// resto entra como bypass: água direto na xícara depois de prensar. O café segue
+// sendo a dose do total, então o concentrado sai mais forte e a diluição devolve a
+// proporção escolhida.
+//
+// `montar(agua)` devolve os descritores da receita para aquela água; ele existe para
+// que o 4:6 e os demais passem pelo mesmo caminho sem esta função conhecer controles.
+// Sem capacidade (ou com a água cabendo nela) o resultado é idêntico ao de antes.
+// O bypass é mais um alvo acumulado (a água total), então a soma dos despejos fecha
+// no total pelo mesmo mecanismo de renderRecipeSteps.
+function passosComBypass(montar, coffee, water, capacidade) {
+    const cap = Math.round(capacidade);
+    if (!(cap > 0) || Math.round(water) <= cap) return renderRecipeSteps(montar(water), coffee, water);
+    const descritores = montar(cap);
+    // 30 s depois do último passo: dá tempo de terminar de prensar. No Hoffmann cai
+    // nos ~3:25 em que a própria receita estima o fim da prensa.
+    const ultimo = Math.max(0, ...descritores.map(d => parseTimeToSeconds(d.time)));
+    descritores.push({
+        time: formatTime(ultimo + 30),
+        label: 'Bypass',
+        to: () => water,
+        hint: 'Depois de prensar, complete com água quente direto na xícara.'
+    });
+    return renderRecipeSteps(descritores, coffee, cap);
+}
+
 function buildCustomRecipeObject(data) {
     const ratio = data.refWater / data.refCoffee;
     return {
@@ -116,7 +144,7 @@ function normalizeCustomRecipe(data) {
 }
 
 export {
-    alvo, fracaoDaAgua, renderRecipeSteps,
+    alvo, fracaoDaAgua, renderRecipeSteps, passosComBypass,
     getDefaultClicks, getRecipeTemp, getDefaultTemp,
     buildCustomRecipeObject, temMeta, normalizeCustomRecipe,
 };
