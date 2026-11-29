@@ -8,7 +8,7 @@ Uma calculadora interativa e aplicativo de avaliação para receitas de café co
 
 ## 🚀 Funcionalidades
 
-- **Calculadora de Preparo**: Suporte para V60, Chemex, Kalita Wave, Origami, Prensa Francesa e AeroPress. Cada passo mostra **quanto despejar e qual o alvo acumulado na balança** — e a soma dos despejos sempre fecha exatamente no total, em qualquer volume. Na AeroPress você informa quanto cabe na câmara (180ml por padrão, como nas genéricas tipo YuroPress); acima disso a receita é preparada com o que cabe e o resto entra como bypass, direto na xícara depois de prensar.
+- **Calculadora de Preparo**: Suporte para V60, Chemex, Kalita Wave, Origami, Prensa Francesa e AeroPress. Cada passo mostra **quanto despejar e qual o alvo acumulado na balança** — e a soma dos despejos sempre fecha exatamente no total, em qualquer volume. Na AeroPress você informa quanto cabe na câmara (180ml por padrão, como nas genéricas tipo YuroPress); acima disso a receita é preparada com o que cabe e o resto entra como bypass, direto na xícara depois de prensar. A posição (normal ou invertida) segue a do autor da receita até você escolher outra; aí o app adapta só a montagem e a virada, avisa que adaptou, e a posição oficial fica a um toque de distância.
 - **Escala fiel**: parta da dose original do autor e ajuste água, café ou proporção; os três permanecem coerentes entre si. A proporção aceita decimais (1:16.7 é 1:16.7, não 1:17) e a que você escolher sobrevive à troca de receita, com a oficial a um toque de distância.
 - **Receitas de Campeões**: Inclui métodos consagrados como o 4:6 de Tetsu Kasuya (com controles dedicados de força e balanço) e as técnicas de James Hoffmann.
 - **Receitas Customizadas**: Crie, edite e salve suas próprias receitas e passos de extração. Ficam no aparelho e, se você entrar com Google, também no seu Drive.
@@ -79,7 +79,7 @@ O ID é público; não há chave secreta. O app pede só o escopo `drive.file`, 
 
 ## 🧪 Testes
 
-`tests.html` roda no navegador, sem build nem dependências — sirva a pasta e abra o arquivo. São 1008 testes em duas camadas:
+`tests.html` roda no navegador, sem build nem dependências — sirva a pasta e abra o arquivo. São 1075 testes em duas camadas:
 
 - **Lógica pura**, importada direto dos módulos: a soma dos despejos fechando no alvo em todas as receitas e volumes (também com bypass, quando a câmara da AeroPress não comporta a água), o arredondamento da proporção, a escala das doses, a ida e volta do link de compartilhamento a rejeição de payloads de importação malformados e as regras da sincronia com o Drive.
 - **Tela**, contra o `index.html` real num iframe: que todo `data-acao` declarado no HTML resolve para uma função (e o inverso, que não há ação órfã no mapa), que um clique de verdade atravessa a delegação e chega ao efeito esperado, a regressão da dose original do autor ao trocar de aparelho e a sincronia de ponta a ponta contra um Drive de mentira.

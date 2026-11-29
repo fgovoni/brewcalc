@@ -11,7 +11,8 @@ import {
     formatRatio, clampToInput, formatDateBR, numeroValido, textoValido,
 } from './formato.js';
 import {
-    passosComBypass, getDefaultClicks, getRecipeTemp, getDefaultTemp,
+    passosComBypass, posicaoAdaptada, construtorNaPosicao,
+    getDefaultClicks, getRecipeTemp, getDefaultTemp,
     buildCustomRecipeObject, temMeta, normalizeCustomRecipe,
 } from './receitas.js';
 import { KASUYA_BALANCE, deviceData } from './receitas-dados.js';
@@ -29,6 +30,7 @@ import {
 import {
     getActiveClicks, getActiveTemp, getActiveRatio, getCurrentRecipe, getBrewSummary,
     razaoFoiTocada, marcarRazaoTocada,
+    getActivePosicao, posicaoFoiTocada, marcarPosicaoTocada,
 } from './estado.js';
 import { ratingLabels, buildRatingSliders, onRatingInput, getRatings } from './avaliacao.js';
 import { drawRadarChart, generateShareImage, downloadShareImage, shareImage } from './cartao.js';
@@ -188,6 +190,8 @@ function saveSettings() {
             balance: document.getElementById('balance-slider').value,
             strength: document.getElementById('strength-slider').value,
             camara: document.getElementById('camara-input').value,
+            posicao: document.getElementById('posicao').value,
+            posicaoTocada: posicaoFoiTocada(),
             ratioTouched: razaoFoiTocada()
         }));
     } catch (e) { /* localStorage indisponível (ex: modo privado) — ignora silenciosamente */ }
@@ -209,6 +213,8 @@ function loadSettings() {
         if (saved.balance) document.getElementById('balance-slider').value = saved.balance;
         if (saved.strength) document.getElementById('strength-slider').value = saved.strength;
         if (saved.camara) document.getElementById('camara-input').value = saved.camara;
+        if (saved.posicao) document.getElementById('posicao').value = saved.posicao;
+        marcarPosicaoTocada(saved.posicaoTocada);
         marcarRazaoTocada(saved.ratioTouched);
     } catch (e) {
         populateRecipeSelect('v60');
@@ -283,6 +289,10 @@ function updateRefDoseLine(recipe, roast) {
     } else if (temp.label.includes('–')) {
         partes.push(`faixa de temperatura da receita: <b>${temp.label}</b>`);
     }
+    const posicao = getActivePosicao(recipe);
+    if (posicaoAdaptada(recipe, posicao)) {
+        partes.push(`posição ${posicao} adaptada pelo app`);
+    }
     el.innerHTML = partes.join(' · ');
     el.classList.toggle('hidden', partes.length === 0);
 }
@@ -300,6 +310,29 @@ function adjustCamara(amount) {
     const current = parseInt(input.value);
     input.value = clampToInput(input, (isNaN(current) ? 180 : current) + amount);
     update('camara');
+}
+
+// O seletor só existe para receita que registra a posição do autor. Enquanto o
+// usuário não escolher, ele mostra a do autor; divergindo, o botão ao lado traz a
+// oficial de volta, como o da proporção.
+function updatePosicao(recipe) {
+    const campo = document.getElementById('posicao-campo');
+    campo.classList.toggle('hidden', !recipe.posicao);
+    if (!recipe.posicao) return;
+    const select = document.getElementById('posicao');
+    if (!posicaoFoiTocada()) select.value = recipe.posicao;
+    const btn = document.getElementById('posicao-oficial-btn');
+    const diverge = getActivePosicao(recipe) !== recipe.posicao;
+    btn.classList.toggle('hidden', !diverge);
+    if (diverge) {
+        btn.textContent = `oficial: ${recipe.posicao}`;
+        btn.setAttribute('aria-label', `Voltar para a posição oficial da receita, ${recipe.posicao}`);
+    }
+}
+
+function restaurarPosicaoOficial() {
+    marcarPosicaoTocada(false);
+    update('posicao');
 }
 
 // Diz antes de calcular quanto vai virar bypass, para ninguém ser surpreendido no
@@ -369,6 +402,8 @@ function update(source) {
 
     document.getElementById('ratio-text').innerText = `Proporção: 1:${formatRatio(activeRatio)}`;
     document.getElementById('recipe-note').innerText = recipe.note;
+    // Antes da linha da dose: é ela que diz se a posição foi adaptada, e lê o seletor
+    updatePosicao(recipe);
     updateRefDoseLine(recipe, roast);
     updateOfficialRatioButton(recipe);
     updateCamara();
@@ -445,13 +480,15 @@ function generateRecipe() {
     // buildSteps devolve DESCRITORES (alvos acumulados); renderRecipeSteps (dentro de
     // passosComBypass) faz o arredondamento num lugar só, garantindo que os despejos
     // somem o alvo final. A água passada a buildSteps é a da câmara quando há bypass.
+    // Na AeroPress, a posição escolhida decide entre os passos do autor e a adaptação.
+    const construtor = construtorNaPosicao(recipe, getActivePosicao(recipe));
     let montar;
     if (recipe.hasKasuyaControls) {
         const balVal = parseInt(document.getElementById('balance-slider').value);
         const strVal = parseInt(document.getElementById('strength-slider').value);
-        montar = agua => recipe.buildSteps(coffee, agua, balVal, strVal);
+        montar = agua => construtor.call(recipe, coffee, agua, balVal, strVal);
     } else {
-        montar = agua => recipe.buildSteps(coffee, agua);
+        montar = agua => construtor.call(recipe, coffee, agua);
     }
     const steps = passosComBypass(montar, coffee, water, capacidadeDaCamara());
 
@@ -717,6 +754,8 @@ const ACOES = {
     camaraMenos: () => adjustCamara(-10),
     camaraMais: () => adjustCamara(10),
     camaraDigitada: () => update('camara'),
+    posicao: () => { marcarPosicaoTocada(true); update('posicao'); },
+    posicaoOficial: () => restaurarPosicaoOficial(),
 
     // Construtor de receita customizada
     adicionarPasso: () => addCustomStepRow(),

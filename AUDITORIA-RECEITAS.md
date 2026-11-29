@@ -131,6 +131,27 @@ Kasuya: 20g/300ml, 1:15 exato. Hoffmann V60: 30g/500ml → 1:16.7 (não 1:16.6).
    `clicksEstimated`, dando a entender que as outras 4 haviam sido medidas. **As 8 estão
    marcadas como estimadas.** Se você calibrar alguma no seu C2, remova a marca dela.
 
+## AeroPress na outra posição: adaptação do app, não do autor
+
+Cada receita de AeroPress registra a posição em que o autor a publicou (`posicao`):
+Hoffmann **normal**, Merikanto **invertida**. É o que vale por padrão. A posição pode ser
+trocada na tela na hora de calcular, e então o app usa `passosNaOutraPosicao`, uma
+adaptação **feita pelo app** e sinalizada na tela ("posição … adaptada pelo app").
+
+A adaptação troca só montagem e virada. Dose, proporção, temperatura e os despejos (rótulo,
+tempo e alvo) são os do autor; a bateria confere isso em todos os volumes, com e sem bypass.
+
+- **Hoffmann invertido**: começa com o êmbolo encaixado (sai o passo de 0:10, "encaixe o
+  êmbolo ~1cm"); em 2:55 encaixa a tampa, vira sobre a xícara e prensa até ~3:25.
+- **Merikanto na normal**: sem a tampa vedando por baixo, o êmbolo entra em 1:00 (onde o
+  original fecha a tampa) e sai o passo de 1:35 (encaixar o recipiente); em 1:40 só prensa
+  até 2:00. Parte do líquido goteja antes de o êmbolo vedar, e o passo avisa.
+
+Nenhuma das duas tem fonte: não são receitas de barista, e não devem ser apresentadas
+como tal.
+
+---
+
 ## Em aberto
 
 Nada pendente de decisão. O que resta é trabalho de campo: os parâmetros finos de preparo

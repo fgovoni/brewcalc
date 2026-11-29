@@ -195,6 +195,7 @@ const deviceData = {
                 source: 'https://aeroprecipe.com/recipes/james-hoffmann-aeropress-recipe',
                 note: 'Receita padrão de James Hoffmann para AeroPress na posição tradicional (não invertida).',
                 hasKasuyaControls: false,
+                posicao: 'normal',
                 buildSteps: () => [
                     { time: '0:00', label: 'Despejo único', to: (c, w) => w, hint: 'Molhe todo o café.' },
                     { time: '0:10', desc: 'Encaixe o êmbolo cerca de 1cm no topo do bocal.' },
@@ -202,6 +203,15 @@ const deviceData = {
                     { time: '2:15', desc: 'Segurando o corpo e o êmbolo, gire suavemente o AeroPress.' },
                     { time: '2:25', desc: 'Aguarde 30 segundos.' },
                     { time: '2:55', desc: 'Pressione suavemente até o final (tempo estimado: ~3:25).' }
+                ],
+                // Adaptação do app, não do autor: os mesmos despejos e esperas, com o
+                // AeroPress já montado invertido e a virada antes de prensar.
+                passosNaOutraPosicao: () => [
+                    { time: '0:00', label: 'Despejo único', to: (c, w) => w, hint: 'AeroPress invertido, com o êmbolo encaixado. Molhe todo o café.' },
+                    { time: '0:15', desc: 'Aguarde 2 minutos.' },
+                    { time: '2:15', desc: 'Segurando o corpo e o êmbolo, gire suavemente o AeroPress.' },
+                    { time: '2:25', desc: 'Aguarde 30 segundos.' },
+                    { time: '2:55', desc: 'Encaixe a tampa com o filtro, vire sobre a xícara e pressione suavemente até o final (tempo estimado: ~3:25).' }
                 ]
             },
             merikanto: {
@@ -223,6 +233,19 @@ const deviceData = {
                     { time: '1:00', desc: 'Retire o excesso de ar e encaixe a tampa com os filtros.' },
                     { time: '1:35', desc: 'Encaixe o recipiente sobre o AeroPress.' },
                     { time: '1:40', desc: 'Vire para a posição normal e pressione imediatamente, até 2:00.' }
+                ],
+                posicao: 'invertida',
+                // Adaptação do app, não do autor: mesmos despejos, mexidas e tempos na
+                // posição normal. Sem a tampa por baixo vedando, o êmbolo entra em 1:00
+                // (onde o original fecha a tampa) e some o passo de virar.
+                passosNaOutraPosicao: () => [
+                    { time: '0:00', label: 'Bloom', to: (c, w) => w * 0.25, hint: 'AeroPress na posição normal sobre o recipiente, com dois filtros de papel na tampa. Um pouco goteja antes de o êmbolo vedar.' },
+                    { time: '0:10', desc: 'Mexa bem suavemente, 3 vezes (ida e volta).' },
+                    { time: '0:15', label: 'Despejo final', to: (c, w) => w },
+                    { time: '0:30', desc: 'Deixe extrair sem mexer.' },
+                    { time: '0:50', desc: 'Mexa bem suavemente mais 3 vezes.' },
+                    { time: '1:00', desc: 'Encaixe o êmbolo cerca de 1cm no topo do bocal, para segurar o líquido.' },
+                    { time: '1:40', desc: 'Pressione até 2:00.' }
                 ]
             }
         }

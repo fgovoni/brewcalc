@@ -34,7 +34,7 @@ carregado no iframe. Precisa ser servido por http(s): módulo ES não abre por <
 // Importa o que é puro sem passar pelo app: se um teste de cálculo quebrar, o
 // problema está no módulo, não na tela.
 import { escapeHtml, clicksToGrindLevel, formatTime, parseTimeToSeconds, formatRatio, clampToInput } from './js/formato.js';
-import { renderRecipeSteps, passosComBypass, getRecipeTemp, buildCustomRecipeObject, temMeta, normalizeCustomRecipe } from './js/receitas.js';
+import { renderRecipeSteps, passosComBypass, posicaoAdaptada, construtorNaPosicao, getRecipeTemp, buildCustomRecipeObject, temMeta, normalizeCustomRecipe } from './js/receitas.js';
 import { deviceData } from './js/receitas-dados.js';
 import { toBase64Url, buildRecipeShareUrl, decodeRecipeFromParam, generateRecipeQR } from './js/compartilhar.js';
 import { montarConteudo, serializar, montarArquivo, lerArquivo, decidir, mesclar, lerRetornoLogin } from './js/sincronia.js';
@@ -87,7 +87,7 @@ async function iniciarBateria() {
     }
     const API = {
         escapeHtml, clicksToGrindLevel, formatTime, parseTimeToSeconds, formatRatio,
-        clampToInput, renderRecipeSteps, passosComBypass, getRecipeTemp, buildCustomRecipeObject, temMeta,
+        clampToInput, renderRecipeSteps, passosComBypass, posicaoAdaptada, construtorNaPosicao, getRecipeTemp, buildCustomRecipeObject, temMeta,
         normalizeCustomRecipe, deviceData, toBase64Url, buildRecipeShareUrl,
         decodeRecipeFromParam, generateRecipeQR,
         montarConteudo, serializar, montarArquivo, lerArquivo, decidir, mesclar, lerRetornoLogin,
@@ -239,6 +239,43 @@ async function rodar(A) {
         t('sem capacidade, idêntico a renderRecipeSteps',
           sinal(A.passosComBypass(w => v.buildSteps(30, w), 30, 500, null))
             === sinal(A.renderRecipeSteps(v.buildSteps(30, 500), 30, 500)));
+    }
+
+    // ---------- Posição do AeroPress ----------
+    // A adaptação para a outra posição troca só montagem e virada: os despejos (rótulo,
+    // tempo e alvo) têm de ser os do autor, em qualquer volume e com ou sem bypass.
+    grupo('Posição do AeroPress adapta só montagem e virada');
+    {
+        const despejosDe = steps => steps.filter(s => s.pour !== undefined)
+            .map(s => `${s.time}|${s.pour}|${s.target}|${s.desc.split(':')[0]}`).join('\n');
+        for (const [rk, r] of Object.entries(A.deviceData.aeropress.recipes)) {
+            const outra = r.posicao === 'normal' ? 'invertida' : 'normal';
+            t(`${rk} registra a posição do autor`, r.posicao === 'normal' || r.posicao === 'invertida', r.posicao);
+            t(`${rk} na posição do autor usa os passos dele`, A.construtorNaPosicao(r, r.posicao) === r.buildSteps);
+            t(`${rk} sem escolha usa os passos dele`, A.construtorNaPosicao(r, null) === r.buildSteps);
+            t(`${rk} na outra posição usa a adaptação`, A.construtorNaPosicao(r, outra) === r.passosNaOutraPosicao);
+            t(`${rk} marca adaptação só na outra posição`,
+              A.posicaoAdaptada(r, outra) && !A.posicaoAdaptada(r, r.posicao));
+            for (const water of [150, 200, 250, 333, 400]) {
+                for (const cap of [null, 180]) {
+                    const coffee = water / r.ratio;
+                    const original = A.passosComBypass(w => r.buildSteps(coffee, w), coffee, water, cap);
+                    const adaptada = A.passosComBypass(w => r.passosNaOutraPosicao(coffee, w), coffee, water, cap);
+                    const rot = `${rk} ${outra} água=${water} câmara=${cap}`;
+                    t(`mesmos despejos do autor ${rot}`, despejosDe(adaptada) === despejosDe(original),
+                      despejosDe(adaptada) + ' vs ' + despejosDe(original));
+                    const soma = adaptada.filter(s => s.pour !== undefined).reduce((a, s) => a + s.pour, 0);
+                    t(`soma == água ${rot}`, soma === water, `soma=${soma}`);
+                }
+            }
+        }
+        const virada = A.deviceData.aeropress.recipes.hoffmann.passosNaOutraPosicao(11, 200);
+        t('Hoffmann invertido termina virando sobre a xícara',
+          virada[virada.length - 1].desc.includes('vire sobre a xícara'));
+        const normal = A.deviceData.aeropress.recipes.merikanto.passosNaOutraPosicao(18, 200);
+        t('Merikanto na normal não manda virar', !normal.some(p => (p.desc || '').includes('Vire')));
+        t('receita sem posição não adapta', !A.posicaoAdaptada(A.deviceData.v60.recipes.hoffmann, 'invertida')
+          && A.construtorNaPosicao(A.deviceData.v60.recipes.hoffmann, 'invertida') === A.deviceData.v60.recipes.hoffmann.buildSteps);
     }
 
     // ---------- Proporção ----------
@@ -1120,6 +1157,64 @@ async function rodar(A) {
             aparelho.value = antes.device;
             mudar(aparelho);
             digitar(d.getElementById('coffee'), antes.coffee);
+        }
+    }
+
+    // Mesma regra da proporção: segue a receita até o usuário escolher, e a escolha
+    // sobrevive à troca de receita, com o botão "oficial" para voltar.
+    grupo('Posição do AeroPress na tela');
+    {
+        const d = document.getElementById('app').contentDocument;
+        const w = document.getElementById('app').contentWindow;
+        const clicar = acao => d.querySelector(`[data-acao="${acao}"]`)
+            .dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
+        const mudar = el => el.dispatchEvent(new w.Event('change', { bubbles: true }));
+        const aparelho = d.getElementById('device');
+        const receita = d.getElementById('recipe');
+        const posicao = d.getElementById('posicao');
+        const oficial = d.getElementById('posicao-oficial-btn');
+        const linha = () => d.getElementById('recipe-ref-dose').textContent;
+        const antes = { device: aparelho.value, coffee: d.getElementById('coffee').value };
+        try {
+            aparelho.value = 'aeropress';
+            mudar(aparelho);
+            clicar('posicaoOficial');
+            receita.value = 'merikanto';
+            mudar(receita);
+            t('sem escolha, segue o Merikanto: invertida', posicao.value === 'invertida', posicao.value);
+            receita.value = 'hoffmann';
+            mudar(receita);
+            t('sem escolha, segue o Hoffmann: normal', posicao.value === 'normal', posicao.value);
+            t('sem divergência, sem botão oficial', oficial.classList.contains('hidden'));
+
+            posicao.value = 'invertida';
+            mudar(posicao);
+            t('escolher invertida mostra o botão oficial', !oficial.classList.contains('hidden')
+              && oficial.textContent === 'oficial: normal', oficial.textContent);
+            t('a linha da dose avisa a adaptação', linha().includes('posição invertida adaptada pelo app'), linha());
+            clicar('calcularReceita');
+            const textos = Array.from(d.querySelectorAll('#steps .step-desc')).map(el => el.textContent);
+            t('Hoffmann sai com os passos invertidos', textos.some(x => x.includes('vire sobre a xícara')), textos.join(' | '));
+            t('e a escolha fica gravada', JSON.parse(w.localStorage.getItem('brewcalc-settings')).posicaoTocada === true);
+
+            receita.value = 'merikanto';
+            mudar(receita);
+            t('a escolha sobrevive à troca de receita', posicao.value === 'invertida', posicao.value);
+            t('no Merikanto invertida é a oficial: sem botão nem aviso',
+              oficial.classList.contains('hidden') && !linha().includes('adaptada'), linha());
+
+            receita.value = 'hoffmann';
+            mudar(receita);
+            clicar('posicaoOficial');
+            t('o botão oficial devolve a posição do autor', posicao.value === 'normal'
+              && oficial.classList.contains('hidden') && !linha().includes('adaptada'), posicao.value);
+        } finally {
+            clicar('posicaoOficial');
+            aparelho.value = antes.device;
+            mudar(aparelho);
+            const cafe = d.getElementById('coffee');
+            cafe.value = antes.coffee;
+            cafe.dispatchEvent(new w.Event('input', { bubbles: true }));
         }
     }
 

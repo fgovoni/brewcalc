@@ -137,6 +137,16 @@
             </div>
 
             <div id="camara-campo" class="camara-campo hidden">
+                <div id="posicao-campo">
+                    <div class="ratio-label-row">
+                        <label for="posicao" class="field-label-inline">Posição</label>
+                        <button type="button" id="posicao-oficial-btn" class="ratio-official hidden" data-acao="posicaoOficial"></button>
+                    </div>
+                    <select id="posicao" aria-label="Posição do AeroPress" data-mudanca="posicao">
+                        <option value="normal">Normal</option>
+                        <option value="invertida">Invertida</option>
+                    </select>
+                </div>
                 <label for="camara-input" class="field-label-inline">Cabe na câmara (ml de água)</label>
                 <div class="stepper">
                     <button type="button" aria-label="Diminuir capacidade da câmara em 10ml" data-acao="camaraMenos">−</button>

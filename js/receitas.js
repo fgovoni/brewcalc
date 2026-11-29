@@ -101,6 +101,17 @@ function passosComBypass(montar, coffee, water, capacidade) {
     return renderRecipeSteps(descritores, coffee, cap);
 }
 
+// Posição do AeroPress. A receita guarda a do autor (`posicao`) e uma adaptação
+// para a outra (`passosNaOutraPosicao`); a escolhida na tela decide qual construtor
+// vale. Receita sem posição (as customizadas, outros aparelhos) usa sempre a sua.
+function posicaoAdaptada(recipe, posicao) {
+    return !!(recipe.posicao && recipe.passosNaOutraPosicao && posicao && posicao !== recipe.posicao);
+}
+
+function construtorNaPosicao(recipe, posicao) {
+    return posicaoAdaptada(recipe, posicao) ? recipe.passosNaOutraPosicao : recipe.buildSteps;
+}
+
 function buildCustomRecipeObject(data) {
     const ratio = data.refWater / data.refCoffee;
     return {
@@ -145,6 +156,7 @@ function normalizeCustomRecipe(data) {
 
 export {
     alvo, fracaoDaAgua, renderRecipeSteps, passosComBypass,
+    posicaoAdaptada, construtorNaPosicao,
     getDefaultClicks, getRecipeTemp, getDefaultTemp,
     buildCustomRecipeObject, temMeta, normalizeCustomRecipe,
 };

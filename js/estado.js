@@ -59,6 +59,24 @@ function getActiveRatio(recipe) {
     return (!isNaN(val) && val > 0) ? val : recipe.ratio;
 }
 
+// Posição do AeroPress segue a mesma regra da proporção: enquanto o usuário não
+// escolher, vale a do autor; depois, a escolha dele sobrevive à troca de receita.
+let posicaoTocada = false;
+
+function posicaoFoiTocada() {
+    return posicaoTocada;
+}
+
+function marcarPosicaoTocada(valor) {
+    posicaoTocada = !!valor;
+}
+
+function getActivePosicao(recipe) {
+    if (!recipe.posicao) return null;
+    if (!posicaoTocada) return recipe.posicao;
+    return document.getElementById('posicao').value;
+}
+
 function getBrewSummary() {
     const deviceKey = document.getElementById('device').value;
     const recipe = getCurrentRecipe();
@@ -83,4 +101,5 @@ function getBrewSummary() {
 export {
     getActiveClicks, getActiveTemp, getActiveRatio, getCurrentRecipe, getBrewSummary,
     razaoFoiTocada, marcarRazaoTocada,
+    getActivePosicao, posicaoFoiTocada, marcarPosicaoTocada,
 };
