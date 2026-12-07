@@ -47,6 +47,7 @@
         <div class="tabs" role="tablist">
             <button type="button" class="tab-btn active" id="tab-btn-calc" role="tab" aria-selected="true" aria-controls="tab-calc" data-acao="abaCalculadora">Calculadora</button>
             <button type="button" class="tab-btn" id="tab-btn-review" role="tab" aria-selected="false" aria-controls="tab-review" data-acao="abaAvaliacao">Avaliação</button>
+            <button type="button" class="tab-btn" id="tab-btn-sobre" role="tab" aria-selected="false" aria-controls="tab-sobre" data-acao="abaSobre">Sobre</button>
         </div>
 
         <div id="tab-calc" role="tabpanel" aria-labelledby="tab-btn-calc">
@@ -344,6 +345,22 @@
                     <button type="button" class="btn-primary btn-secondary" id="download-btn" data-acao="baixarImagem">Baixar imagem</button>
                     <button type="button" class="btn-primary btn-secondary hidden" id="share-btn" data-acao="compartilharImagem">Compartilhar</button>
                 </div>
+            </div>
+
+        </div>
+
+        <div id="tab-sobre" role="tabpanel" aria-labelledby="tab-btn-sobre" class="hidden">
+
+            <div class="card">
+                <h2 style="margin-bottom:10px;">BrewCalc</h2>
+                <p id="sobre-versao" class="sobre-versao"></p>
+                <p class="sobre-texto">Calculadora de receitas de café coado com os métodos de baristas campeões, timer de extração e avaliação sensorial. Abre sem rede e guarda tudo no próprio aparelho — só sai de lá para o seu Google Drive, se você entrar com o Google.</p>
+                <p class="sobre-texto"><a href="https://github.com/fgovoni/brewcalc" target="_blank" rel="noopener">Código e receitas conferidas no GitHub</a></p>
+            </div>
+
+            <div class="card">
+                <h2 style="margin-bottom:16px;">Novidades</h2>
+                <div id="sobre-mudancas"></div>
             </div>
 
         </div>

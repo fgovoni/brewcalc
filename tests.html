@@ -33,7 +33,8 @@ carregado no iframe. Precisa ser servido por http(s): módulo ES não abre por <
 <script type="module">
 // Importa o que é puro sem passar pelo app: se um teste de cálculo quebrar, o
 // problema está no módulo, não na tela.
-import { escapeHtml, clicksToGrindLevel, formatTime, parseTimeToSeconds, formatRatio, clampToInput } from './js/formato.js';
+import { escapeHtml, clicksToGrindLevel, formatTime, parseTimeToSeconds, formatRatio, clampToInput, dataPorExtenso } from './js/formato.js';
+import { VERSAO, MUDANCAS } from './js/versao.js';
 import { renderRecipeSteps, passosComBypass, posicaoAdaptada, construtorNaPosicao, getRecipeTemp, buildCustomRecipeObject, temMeta, normalizeCustomRecipe } from './js/receitas.js';
 import { deviceData } from './js/receitas-dados.js';
 import { toBase64Url, buildRecipeShareUrl, decodeRecipeFromParam, generateRecipeQR } from './js/compartilhar.js';
@@ -1329,6 +1330,78 @@ async function rodar(A) {
             mudar(aparelho);
             receita.value = antes.recipe;
             mudar(receita);
+        }
+    }
+
+    // A versão é escrita à mão (não há build), então o que a sustenta é esta amarra:
+    // o número na tela é o mesmo do CACHE do service worker, e a lista de novidades
+    // começa justamente nele.
+    grupo('Versão do app e lista de novidades');
+    {
+        t('a versão é um inteiro positivo', Number.isInteger(VERSAO) && VERSAO > 0, String(VERSAO));
+        t('a lista de novidades não está vazia', MUDANCAS.length > 0);
+        t('a entrada do topo é a versão atual', MUDANCAS[0].versao === VERSAO,
+          `${MUDANCAS[0].versao} ≠ ${VERSAO}`);
+        t('as versões descem sem repetir',
+          MUDANCAS.every((m, i) => i === 0 || MUDANCAS[i - 1].versao > m.versao),
+          MUDANCAS.map(m => m.versao).join(', '));
+        t('as datas descem junto',
+          MUDANCAS.every((m, i) => i === 0 || MUDANCAS[i - 1].data >= m.data),
+          MUDANCAS.map(m => m.data).join(', '));
+        t('toda entrada tem data no formato ISO',
+          MUDANCAS.every(m => /^\d{4}-\d{2}-\d{2}$/.test(m.data)),
+          MUDANCAS.map(m => m.data).join(', '));
+        t('toda entrada tem ao menos um item com texto',
+          MUDANCAS.every(m => Array.isArray(m.itens) && m.itens.length > 0
+            && m.itens.every(i => typeof i === 'string' && i.trim().length > 0)));
+
+        t('a data sai por extenso', dataPorExtenso('2026-12-07') === '7 de dezembro de 2026',
+          dataPorExtenso('2026-12-07'));
+        t('e não volta um dia por causa do fuso', dataPorExtenso('2026-01-01') === '1 de janeiro de 2026',
+          dataPorExtenso('2026-01-01'));
+        t('data vazia não vira texto quebrado', dataPorExtenso('') === '' && dataPorExtenso(undefined) === '');
+        t('data inválida volta como veio', dataPorExtenso('abacaxi') === 'abacaxi');
+
+        // Se o CACHE ficasse para trás, a versão na tela mentiria sobre o que o
+        // aparelho guardou offline.
+        const sw = await (await fetch('./sw.js')).text();
+        const cache = (sw.match(/const CACHE = '([^']+)'/) || [])[1];
+        t('o CACHE do sw.js acompanha a versão', cache === `brewcalc-v${VERSAO}`,
+          `${cache} ≠ brewcalc-v${VERSAO}`);
+    }
+
+    grupo('Aba Sobre na tela');
+    {
+        const d = document.getElementById('app').contentDocument;
+        const w = document.getElementById('app').contentWindow;
+        const clicar = acao => d.querySelector(`[data-acao="${acao}"]`)
+            .dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
+        const painel = id => d.getElementById(id).classList.contains('hidden');
+        try {
+            clicar('abaSobre');
+            t('a aba Sobre aparece e as outras somem',
+              !painel('tab-sobre') && painel('tab-calc') && painel('tab-review'));
+            t('o botão da aba fica marcado',
+              d.getElementById('tab-btn-sobre').classList.contains('active')
+              && d.getElementById('tab-btn-sobre').getAttribute('aria-selected') === 'true');
+            t('mostra a versão publicada',
+              d.getElementById('sobre-versao').textContent.startsWith(`Versão ${VERSAO} ·`),
+              d.getElementById('sobre-versao').textContent);
+            const entradas = d.querySelectorAll('#sobre-mudancas .novidade');
+            t('lista uma entrada por versão', entradas.length === MUDANCAS.length,
+              `${entradas.length} ≠ ${MUDANCAS.length}`);
+            t('a primeira entrada traz os itens da versão atual',
+              entradas[0].querySelectorAll('li').length === MUDANCAS[0].itens.length);
+            t('e o texto do item chega inteiro na tela',
+              entradas[0].querySelector('li').textContent === MUDANCAS[0].itens[0],
+              entradas[0].querySelector('li').textContent);
+
+            clicar('abaCalculadora');
+            t('voltar para a calculadora esconde a Sobre',
+              painel('tab-sobre') && !painel('tab-calc')
+              && !d.getElementById('tab-btn-sobre').classList.contains('active'));
+        } finally {
+            clicar('abaCalculadora');
         }
     }
 

@@ -6,7 +6,9 @@
 // no cache se ela falhar — online você sempre vê a versão publicada; offline, a
 // última que funcionou.
 
-const CACHE = 'brewcalc-v3';
+// Acompanha a VERSAO do js/versao.js — é o mesmo número, e o tests.html confere.
+// Subir a versão do app passa a limpar o cache antigo por construção.
+const CACHE = 'brewcalc-v4';
 
 // O app inteiro cabe nesta lista: o HTML, a folha de estilo, os módulos, o manifesto
 // e os ícones. Módulo novo em js/ precisa entrar aqui, senão o app deixa de abrir
@@ -18,6 +20,7 @@ const ARQUIVOS = [
     './css/estilo.css',
     './js/qr.js',
     './js/formato.js',
+    './js/versao.js',
     './js/receitas.js',
     './js/receitas-dados.js',
     './js/compartilhar.js',

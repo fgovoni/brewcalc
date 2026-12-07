@@ -8,8 +8,9 @@
 import { qrcode } from './qr.js';
 import {
     escapeHtml, clicksToGrindLevel, formatTime, parseTimeToSeconds,
-    formatRatio, clampToInput, formatDateBR, numeroValido, textoValido,
+    formatRatio, clampToInput, formatDateBR, dataPorExtenso, numeroValido, textoValido,
 } from './formato.js';
+import { VERSAO, MUDANCAS } from './versao.js';
 import {
     passosComBypass, posicaoAdaptada, construtorNaPosicao,
     getDefaultClicks, getRecipeTemp, getDefaultTemp,
@@ -538,21 +539,19 @@ function copyRecipe() {
 }
 
 // ---------- Abas ----------
+const ABAS = ['calc', 'review', 'sobre'];
+
 function switchTab(tab) {
-    const calcBtn = document.getElementById('tab-btn-calc');
-    const reviewBtn = document.getElementById('tab-btn-review');
-    const calcPanel = document.getElementById('tab-calc');
-    const reviewPanel = document.getElementById('tab-review');
+    ABAS.forEach(nome => {
+        const ativa = nome === tab;
+        const btn = document.getElementById(`tab-btn-${nome}`);
+        const painel = document.getElementById(`tab-${nome}`);
+        btn.classList.toggle('active', ativa);
+        btn.setAttribute('aria-selected', String(ativa));
+        painel.classList.toggle('hidden', !ativa);
+    });
 
-    const goingToReview = tab === 'review';
-    calcBtn.classList.toggle('active', !goingToReview);
-    reviewBtn.classList.toggle('active', goingToReview);
-    calcBtn.setAttribute('aria-selected', String(!goingToReview));
-    reviewBtn.setAttribute('aria-selected', String(goingToReview));
-    calcPanel.classList.toggle('hidden', goingToReview);
-    reviewPanel.classList.toggle('hidden', !goingToReview);
-
-    if (goingToReview) {
+    if (tab === 'review') {
         // Preenche temperatura/cliques com o que está na calculadora, só se estiver vazio
         const tempField = document.getElementById('review-temp');
         if (!tempField.value) tempField.value = document.getElementById('temp-input').value;
@@ -561,6 +560,21 @@ function switchTab(tab) {
         onReviewClicksInput();
         updateBrewSummary();
     }
+}
+
+// A aba Sobre não depende de nada da tela: monta uma vez na abertura, a partir do
+// js/versao.js. A versão mostrada é a do topo da lista, para não haver um segundo
+// lugar onde o número possa ficar para trás.
+function renderSobre() {
+    const atual = MUDANCAS[0];
+    document.getElementById('sobre-versao').textContent =
+        `Versão ${VERSAO} · ${dataPorExtenso(atual.data)}`;
+    document.getElementById('sobre-mudancas').innerHTML = MUDANCAS.map(m => `
+        <div class="novidade">
+            <div class="novidade-versao">Versão ${m.versao} <span>${dataPorExtenso(m.data)}</span></div>
+            <ul>${m.itens.map(i => `<li>${escapeHtml(i)}</li>`).join('')}</ul>
+        </div>
+    `).join('');
 }
 
 
@@ -721,6 +735,7 @@ const ACOES = {
     drive: () => acaoDrive(),
     abaCalculadora: () => switchTab('calc'),
     abaAvaliacao: () => switchTab('review'),
+    abaSobre: () => switchTab('sobre'),
 
     // Seleção de receita
     aparelho: () => onDeviceChange(),
@@ -840,6 +855,7 @@ registrarRedesenho((deviceKey, recipeKey) => {
 });
 
 syncThemeToggleIcon();
+renderSobre();
 buildRatingSliders();
 loadCustomRecipes();
 loadSettings();

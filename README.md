@@ -16,6 +16,7 @@ Uma calculadora interativa e aplicativo de avaliação para receitas de café co
 - **Avaliação Sensorial**: Registre notas de prova (Aroma, Doçura, Acidez, Amargor, Sabor, Corpo, Retrogosto) gerando um gráfico de radar interativo, junto de temperatura, moagem e cliques do moedor.
 - **Exportação para Stories**: Gere e baixe imagens otimizadas para Instagram Stories (1080x1920) com os detalhes do preparo, do café e o gráfico de avaliação.
 - **Interface**: Design responsivo, minimalista e com alternância entre Tema Claro e Escuro.
+- **Aba Sobre**: mostra a versão publicada e o que mudou em cada uma, para dar para conferir no celular se o app que abriu é mesmo o último. A versão é a mesma do `CACHE` do service worker, e os testes reprovam se os dois se separarem.
 - **Sincronia com o Google Drive**: entrando com Google, as receitas customizadas e os últimos valores da tela vão para um `BrewCalc.json` no seu Meu Drive, e outro aparelho com a mesma conta recebe as mesmas receitas. O aparelho continua guardando a sua cópia, então sem rede o app abre igual e envia o que mudou quando a rede volta.
 - **Funciona offline**: instalável na tela inicial do celular e abre sem rede — pensado para o uso real, com o aparelho ao lado da balança na cozinha.
 
@@ -45,6 +46,7 @@ Nenhuma biblioteca, CDN ou fonte remota — e **nenhuma etapa de build**: os mó
 | `js/receitas-custom.js` | Construtor, validação e persistência das receitas do usuário. |
 | `js/avaliacao.js` | Os sete atributos de prova e seus sliders. |
 | `js/tema.js` | Tema claro/escuro. |
+| `js/versao.js` | A versão publicada e a lista de novidades, só dados. O `CACHE` do `sw.js` usa o mesmo número. |
 | `js/sincronia.js` | Regras da sincronia com o Drive: quem mudou, como juntar sem perder receita, leitura do arquivo e do retorno do login. Puro. |
 | `js/drive.js` | Login com Google, chamadas à API do Drive e a barra de status. |
 | `js/qr.js` | Gerador de QR vendorizado. Tratar como dependência: trocar o bloco inteiro. |
@@ -79,7 +81,7 @@ O ID é público; não há chave secreta. O app pede só o escopo `drive.file`, 
 
 ## 🧪 Testes
 
-`tests.html` roda no navegador, sem build nem dependências — sirva a pasta e abra o arquivo. São 1098 testes em duas camadas:
+`tests.html` roda no navegador, sem build nem dependências — sirva a pasta e abra o arquivo. São 1119 testes em duas camadas:
 
-- **Lógica pura**, importada direto dos módulos: a soma dos despejos fechando no alvo em todas as receitas e volumes (também com bypass, quando a câmara da AeroPress não comporta a água), o arredondamento da proporção, a escala das doses, a ida e volta do link de compartilhamento a rejeição de payloads de importação malformados, as regras da sincronia com o Drive e a onda do bipe do timer (cabeçalho, duração, volume e frequência dos três tons).
+- **Lógica pura**, importada direto dos módulos: a soma dos despejos fechando no alvo em todas as receitas e volumes (também com bypass, quando a câmara da AeroPress não comporta a água), o arredondamento da proporção, a escala das doses, a ida e volta do link de compartilhamento a rejeição de payloads de importação malformados, as regras da sincronia com o Drive, a onda do bipe do timer (cabeçalho, duração, volume e frequência dos três tons) e a amarra entre a versão do app e o `CACHE` do service worker.
 - **Tela**, contra o `index.html` real num iframe: que todo `data-acao` declarado no HTML resolve para uma função (e o inverso, que não há ação órfã no mapa), que um clique de verdade atravessa a delegação e chega ao efeito esperado, a regressão da dose original do autor ao trocar de aparelho e a sincronia de ponta a ponta contra um Drive de mentira.

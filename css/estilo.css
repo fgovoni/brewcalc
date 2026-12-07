@@ -451,6 +451,19 @@ input:focus-visible, select:focus-visible, button:focus-visible {
 }
 .import-dialog .builder-actions button { margin-bottom: 0; }
 
+/* Aba Sobre: versão publicada e novidades */
+.sobre-versao { font-size: 15px; font-weight: 700; color: var(--blue-light); margin-bottom: 12px; }
+.sobre-texto { font-size: 14px; color: var(--muted-light); line-height: 1.5; margin-bottom: 10px; }
+.sobre-texto:last-child { margin-bottom: 0; }
+.sobre-texto a { color: var(--blue-light); }
+.novidade { margin-bottom: 18px; }
+.novidade:last-child { margin-bottom: 0; }
+.novidade-versao { font-size: 14px; font-weight: 700; margin-bottom: 6px; }
+.novidade-versao span { font-weight: 400; color: var(--muted); }
+.novidade ul { margin: 0; padding-left: 18px; }
+.novidade li { font-size: 14px; color: var(--muted-light); line-height: 1.5; margin-bottom: 5px; }
+.novidade li:last-child { margin-bottom: 0; }
+
 #steps { display: flex; flex-direction: column; gap: 12px; }
 .step {
     display: flex; align-items: flex-start; background: var(--field); padding: 12px;

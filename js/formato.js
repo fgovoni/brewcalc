@@ -70,7 +70,19 @@ function formatDateBR(isoDate) {
     return `${d}/${m}/${y}`;
 }
 
+const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho',
+    'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+
+// A data da versão é um rótulo, não um instante: lida com new Date('2026-12-07')
+// ela viraria meia-noite em UTC e, no fuso do Brasil, apareceria como dia 6.
+function dataPorExtenso(isoDate) {
+    if (!isoDate) return '';
+    const [y, m, d] = isoDate.split('-').map(Number);
+    if (!y || !m || !d || m < 1 || m > 12) return isoDate;
+    return `${d} de ${MESES[m - 1]} de ${y}`;
+}
+
 export {
     escapeHtml, clicksToGrindLevel, formatTime, parseTimeToSeconds,
-    formatRatio, clampToInput, formatDateBR, numeroValido, textoValido,
+    formatRatio, clampToInput, formatDateBR, dataPorExtenso, numeroValido, textoValido,
 };
