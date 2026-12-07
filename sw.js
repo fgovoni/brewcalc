@@ -1,5 +1,12 @@
 // Service worker do BrewCalc — faz o app abrir sem rede.
 //
+// "Rede" aqui é o servidor de verdade, e não o cache HTTP do navegador: o GitHub
+// Pages serve tudo com max-age=600, e um fetch comum aceitava uma cópia de até 10
+// minutos. Logo depois de publicar, o index.html chegava novo e o app.js e o CSS
+// vinham velhos — a tela nova sem os botões que o JS novo desenha. Com
+// cache: 'no-cache' o navegador sempre pergunta ao servidor (um 304 pequeno quando
+// nada mudou), então HTML, JS e CSS chegam sempre da mesma versão.
+//
 // Estratégia deliberadamente conservadora quanto à atualização: as receitas e os
 // cálculos são o produto, então uma versão velha presa em cache é pior do que uma
 // espera de alguns milissegundos. Por isso a navegação vai PRIMEIRO à rede e só cai
@@ -8,7 +15,7 @@
 
 // Acompanha a VERSAO do js/versao.js — é o mesmo número, e o tests.html confere.
 // Subir a versão do app passa a limpar o cache antigo por construção.
-const CACHE = 'brewcalc-v5';
+const CACHE = 'brewcalc-v6';
 
 // O app inteiro cabe nesta lista: o HTML, a folha de estilo, os módulos, o manifesto
 // e os ícones. Módulo novo em js/ precisa entrar aqui, senão o app deixa de abrir
@@ -75,7 +82,7 @@ self.addEventListener('fetch', evento => {
     // Navegação (abrir o app): rede primeiro, cache como rede de segurança
     if (req.mode === 'navigate') {
         evento.respondWith(
-            fetch(req)
+            fetch(req.url, { cache: 'no-cache', credentials: 'same-origin' })
                 .then(resposta => {
                     const copia = resposta.clone();
                     caches.open(CACHE).then(c => c.put('./index.html', copia));
@@ -93,7 +100,7 @@ self.addEventListener('fetch', evento => {
     // prática não mudam, seguem no caminho rápido do cache.
     if (/\.(js|css|html)$/.test(new URL(req.url).pathname)) {
         evento.respondWith(
-            fetch(req)
+            fetch(req, { cache: 'no-cache' })
                 .then(resposta => {
                     if (resposta && resposta.ok) {
                         const copia = resposta.clone();

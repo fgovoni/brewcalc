@@ -8,10 +8,17 @@
 // A numeração começa em 4, que é onde o CACHE estava quando esta aba nasceu. As
 // entradas anteriores foram reconstruídas do histórico do repositório, por data.
 
-const VERSAO = 5;
+const VERSAO = 6;
 
 // Da mais nova para a mais antiga — é essa a ordem em que a aba Sobre mostra.
 const MUDANCAS = [
+    {
+        versao: 6,
+        data: '2026-12-07',
+        itens: [
+            'Logo depois de uma atualização, o app podia abrir com a página nova e o código antigo: o diagnóstico aparecia sem os botões. Agora a página e o código chegam sempre da mesma versão.'
+        ]
+    },
     {
         versao: 5,
         data: '2026-12-07',

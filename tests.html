@@ -1742,6 +1742,12 @@ async function rodar(A) {
             for (const m of fonte.matchAll(/from '\.\/([\w-]+\.js)'/g)) fila.push(m[1]);
         }
         t('achei os módulos a partir do app.js', vistos.size >= 10, `${vistos.size}`);
+        // Sem isto o fetch "da rede" aceita a cópia do cache HTTP (o GitHub Pages manda
+        // max-age=600) e o app abre misturado logo depois de publicar
+        t('a navegação vai ao servidor, não ao cache HTTP',
+          /mode === 'navigate'[\s\S]{0,120}fetch\([^)]*cache: 'no-cache'/.test(sw));
+        t('JS, CSS e HTML vão ao servidor, não ao cache HTTP',
+          /\(js\|css\|html\)[\s\S]{0,120}fetch\(req, \{ cache: 'no-cache' \}\)/.test(sw));
         vistos.forEach(nome => t(`js/${nome} está no sw.js`, sw.includes(`'./js/${nome}'`)));
     }
 
