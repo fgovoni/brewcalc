@@ -15,7 +15,7 @@
 
 // Acompanha a VERSAO do js/versao.js — é o mesmo número, e o tests.html confere.
 // Subir a versão do app passa a limpar o cache antigo por construção.
-const CACHE = 'brewcalc-v7';
+const CACHE = 'brewcalc-v8';
 
 // O app inteiro cabe nesta lista: o HTML, a folha de estilo, os módulos, o manifesto
 // e os ícones. Módulo novo em js/ precisa entrar aqui, senão o app deixa de abrir

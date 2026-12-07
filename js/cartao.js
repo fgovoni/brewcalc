@@ -5,7 +5,7 @@
 // recortar.
 
 import { escapeHtml, formatDateBR, clicksToGrindLevel } from './formato.js';
-import { getBrewSummary, getCurrentRecipe } from './estado.js';
+import { getBrewSummary, getCurrentRecipe, textoCliquesAvaliacao } from './estado.js';
 import { getRatings } from './avaliacao.js';
 
 // maxLines (opcional): corta o texto com reticências em vez de deixar
@@ -189,7 +189,7 @@ function generateShareImage() {
     const clicksVal = document.getElementById('review-clicks').value;
     const rightDetails = [
         ['Dose', brew.dose], ['Água', temp ? `${temp}°C` : '—'],
-        ['Moagem', grind], ['Cliques', clicksVal ? `${clicksVal} cliques` : '—']
+        ['Moagem', grind], ['Regulagem', clicksVal ? textoCliquesAvaliacao(clicksVal) : '—']
     ].filter(([, v]) => v);
 
     ctx.textAlign = 'left';

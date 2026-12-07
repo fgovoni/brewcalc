@@ -42,7 +42,7 @@ import { montarConteudo, serializar, montarArquivo, lerArquivo, decidir, mesclar
 import { CLIENT_ID } from './js/drive.js';
 import { wavDoTom } from './js/timer.js';
 import { SINTOMAS, ESCOAMENTOS, LIMITES, diagnosticar } from './js/diagnostico.js';
-import { MOEDORES, micronsEm, formatarRegulagem, converterDoC2, textoConversao } from './js/moedores.js';
+import { MOEDORES, micronsEm, formatarRegulagem, converterDoC2, textoConversao, unidadesDoC2, c2DasUnidades, lerRegulagem, regulagemCurta } from './js/moedores.js';
 
 let ok = 0, fail = 0, grupoAtual = '', falhasDoGrupo = [], testesDoGrupo = 0;
 const saida = document.getElementById('saida');
@@ -1667,17 +1667,41 @@ async function rodar(A) {
           textoConversao(18, 'comandante'));
     }
 
-    grupo('Conversor na tela');
+    grupo('Moedores: ida e volta entre o moedor e o C2');
+    {
+        for (const [id, m] of Object.entries(MOEDORES)) {
+            let ida = true, leitura = true;
+            for (let u = m.min; u <= m.max; u++) {
+                if (unidadesDoC2(c2DasUnidades(u, id), id) !== u) ida = false;
+                if (lerRegulagem(id, regulagemCurta(id, u)) !== u) leitura = false;
+            }
+            t(`${m.nome}: toda regulagem vai ao C2 e volta igual`, ida);
+            t(`${m.nome}: toda regulagem escrita é lida de volta`, leitura);
+        }
+        t('15 cliques no C3 são 18 no C2 (570 µm)', c2DasUnidades(15, 'c3') === 18, String(c2DasUnidades(15, 'c3')));
+        t('um passo do JX vira fração do C2, não zero', c2DasUnidades(1, 'jx') > 0 && c2DasUnidades(1, 'jx') < 1,
+          String(c2DasUnidades(1, 'jx')));
+        t('K6: "1.5" é 1 volta e 50 cliques', lerRegulagem('k6', '1.5') === 110, String(lerRegulagem('k6', '1.5')));
+        t('JX: marca 3 não existe (vai de 0 a 2)', lerRegulagem('jx', '2.1.3') === null);
+        t('vírgula vale como ponto', lerRegulagem('jx', '2,1,0') === null && lerRegulagem('k6', '1,22') === 82);
+        t('fora da faixa do moedor é null', lerRegulagem('c3', '40') === null && lerRegulagem('skerton', '0') === null);
+        t('texto sem número é null', lerRegulagem('c3', 'abc') === null && lerRegulagem('c3', '') === null);
+    }
+
+    grupo('Seu moedor na tela: os cliques passam a ser os dele');
     {
         const d = document.getElementById('app').contentDocument;
         const w = document.getElementById('app').contentWindow;
         const clicar = sel => d.querySelector(sel).dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
         const mudar = el => el.dispatchEvent(new w.Event('change', { bubbles: true }));
+        const digitar = (el, v) => { el.value = v; el.dispatchEvent(new w.Event('input', { bubbles: true })); };
         const sel = d.getElementById('moedor-alvo');
-        const txt = d.getElementById('moedor-equivalente');
+        const nota = d.getElementById('moedor-equivalente');
         const aparelho = d.getElementById('device');
         const receita = d.getElementById('recipe');
-        const cliques = d.getElementById('clicks-input');
+        const c2 = d.getElementById('clicks-input');
+        const campo = d.getElementById('clicks-moedor');
+        const rotulo = d.getElementById('clicks-label');
         const antes = { device: aparelho.value, recipe: receita.value, moedor: sel.value };
         try {
             // O app é público: a lista não presume moedor nenhum
@@ -1685,39 +1709,80 @@ async function rodar(A) {
               `${sel.options.length}`);
             t('a primeira opção é escolher, não um moedor', sel.options[0].value === '' && sel.options[0].text === 'Escolha o seu',
               sel.options[0].text);
-            t('o C2 é só mais uma opção', Array.from(sel.options).some(o => o.value === 'c2'));
             sel.value = ''; mudar(sel);
-            t('sem escolha, explica de onde vêm os cliques', !txt.classList.contains('hidden')
-              && txt.textContent.includes('Escolha o seu moedor'), txt.textContent);
-            sel.value = 'c2'; mudar(sel);
-            t('com o C2, não há o que converter', txt.classList.contains('hidden'));
-            t('e a escolha do C2 também fica gravada', JSON.parse(w.localStorage.getItem('brewcalc-settings')).moedor === 'c2');
+            t('sem escolha, explica que as receitas contam no C2', !nota.classList.contains('hidden')
+              && nota.textContent.includes('Escolha o seu moedor'), nota.textContent);
+            t('sem escolha, o campo é o do C2', rotulo.textContent === 'Cliques (C2)' && !c2.classList.contains('hidden')
+              && campo.classList.contains('hidden'), rotulo.textContent);
 
             aparelho.value = 'v60'; mudar(aparelho);
             receita.value = 'hoffmann'; mudar(receita);
-            sel.value = 'comandante'; mudar(sel);
-            t('escolher mostra a equivalência', !txt.classList.contains('hidden') && txt.textContent.includes('Comandante'),
-              txt.textContent);
-            t('a escolha fica gravada', JSON.parse(w.localStorage.getItem('brewcalc-settings')).moedor === 'comandante');
+            digitar(c2, '18');
 
-            const antesTxt = txt.textContent;
+            sel.value = 'c3'; mudar(sel);
+            t('com o C3, o rótulo diz C3', rotulo.textContent === 'Cliques (C3)', rotulo.textContent);
+            t('o campo visível é o do moedor', c2.classList.contains('hidden') && !campo.classList.contains('hidden'));
+            t('18 do C2 aparecem como 15 do C3', campo.value === '15', campo.value);
+            t('a nota diz o equivalente nas receitas', nota.textContent.includes('18 cliques no Timemore C2'), nota.textContent);
+            t('a escolha fica gravada', JSON.parse(w.localStorage.getItem('brewcalc-settings')).moedor === 'c3');
+
             clicar('[data-acao="cliquesMais"]');
-            t('mexer nos cliques atualiza a conversão', txt.textContent !== antesTxt, txt.textContent);
+            t('o + anda um clique do C3', campo.value === '16', campo.value);
+            t('e guarda o equivalente em C2', Math.abs(parseFloat(c2.value) - c2DasUnidades(16, 'c3')) < 0.001, c2.value);
+            clicar('[data-acao="cliquesMenos"]');
+            t('o − volta', campo.value === '15' && parseFloat(c2.value) === 18, `${campo.value} / ${c2.value}`);
+
+            digitar(campo, '12');
+            t('digitar no campo do moedor vale', Math.abs(parseFloat(c2.value) - c2DasUnidades(12, 'c3')) < 0.001, c2.value);
+            digitar(campo, '99');
+            t('regulagem que o moedor não tem não mexe no valor', Math.abs(parseFloat(c2.value) - c2DasUnidades(12, 'c3')) < 0.001, c2.value);
+            mudar(campo);
+            t('ao sair do campo, volta a mostrar a regulagem válida', campo.value === '12', campo.value);
+            digitar(campo, '15'); mudar(campo);
 
             receita.value = 'kasuya'; mudar(receita);
-            t('trocar a receita atualiza a conversão',
-              txt.textContent.includes(textoConversao(cliques.value, 'comandante')), txt.textContent);
+            t('trocar a receita mostra a moagem dela no C3', campo.value === String(unidadesDoC2(c2.value, 'c3')),
+              `${campo.value} / ${c2.value}`);
 
             clicar('[data-acao="calcularReceita"]');
-            t('o resumo da receita traz a regulagem no outro moedor',
-              d.querySelector('#steps .step-desc').textContent.includes('no Comandante C40 MK4'),
+            t('o resumo da receita fala em cliques do C3',
+              d.querySelector('#steps .step-desc').textContent.startsWith(`${campo.value} cliques no Timemore C3`),
               d.querySelector('#steps .step-desc').textContent);
 
             clicar('[data-acao="diagSintoma"][data-valor="amargo"]');
             clicar('[data-acao="diagEscoamento"][data-valor="lento"]');
-            t('o ajuste de cliques do diagnóstico vem convertido',
-              /no Comandante C40 MK4: de \d+ cliques para \d+ cliques/.test(d.getElementById('diag-resultado').textContent),
-              d.getElementById('diag-resultado').textContent.replace(/\s+/g, ' ').slice(0, 200));
+            const rec = d.querySelector('.diag-ajuste.recomendado b').textContent;
+            t('o diagnóstico sugere em cliques do C3', /^Moa mais grosso: de \d+ para \d+ cliques no C3$/.test(rec), rec);
+            const para = rec.match(/para (\d+)/)[1];
+            clicar('[data-acao="diagAplicar"][data-indice="0"]');
+            t('e aplicar deixa o campo nesse número', campo.value === para, `${campo.value} ≠ ${para}`);
+
+            // JX: regulagem em volta.número.marca
+            sel.value = 'jx'; mudar(sel);
+            t('no JX o rótulo é Regulagem', rotulo.textContent === 'Regulagem (JX)', rotulo.textContent);
+            t('e o campo mostra volta.número.marca', /^\d\.\d\.\d$/.test(campo.value), campo.value);
+            digitar(campo, '2.1.0');
+            t('digitar 2.1.0 vale', unidadesDoC2(c2.value, 'jx') === 63, c2.value);
+            clicar('[data-acao="cliquesMais"]');
+            t('o + anda uma marca do JX', campo.value === '2.1.1', campo.value);
+
+            // Aba Avaliação no moedor da pessoa
+            const aval = d.getElementById('review-clicks');
+            aval.value = '';
+            clicar('[data-acao="abaAvaliacao"]');
+            t('a Avaliação já vem com a regulagem do JX', aval.value === '2.1.1', aval.value);
+            t('e diz a unidade', d.getElementById('review-clicks-unidade').textContent === 'regulagem no JX',
+              d.getElementById('review-clicks-unidade').textContent);
+            clicar('[data-acao="avaliacaoCliquesMenos"]');
+            t('o − da Avaliação anda uma marca do JX', aval.value === '2.1.0', aval.value);
+            clicar('[data-acao="abaCalculadora"]');
+
+            // De volta ao C2: sem casas
+            sel.value = 'c2'; mudar(sel);
+            t('com o C2, o campo é o próprio C2 e sem casas', !c2.classList.contains('hidden')
+              && Number.isInteger(parseFloat(c2.value)), c2.value);
+            t('com o C2, não há nota de conversão', nota.classList.contains('hidden'));
+            t('trocar de moedor limpa o valor da Avaliação, que era do anterior', aval.value === '');
         } finally {
             sel.value = antes.moedor; mudar(sel);
             aparelho.value = antes.device; mudar(aparelho);

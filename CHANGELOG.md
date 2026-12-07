@@ -2,6 +2,11 @@
 
 Uma entrada por versão, da mais nova para a mais antiga. O número é o que a aba Sobre do app mostra.
 
+## Versão 8 · 07/12/2026
+
+- Escolhido o seu moedor, os cliques passam a ser os dele: o campo mostra e ajusta em cliques do C3, do Comandante, em volta.número.marca no 1Zpresso, em entalhes no Skerton. O − e o + andam um passo do seu moedor, e dá para digitar a regulagem direto (ex.: 2.1.0 no JX).
+- O resumo da receita, os ajustes do diagnóstico, a aba Avaliação e o cartão para Stories também falam no seu moedor.
+
 ## Versão 7 · 07/12/2026
 
 - O app não presume mais o seu moedor: o campo agora é "Seu moedor", começa em "Escolha o seu", e o Timemore C2 é só mais uma opção. O campo de cliques diz que conta no C2.

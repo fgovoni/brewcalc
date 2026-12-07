@@ -1,14 +1,14 @@
 // A versão publicada do app — o que a aba Sobre mostra.
 //
 // Não há etapa de build, então o número é escrito à mão aqui. O sw.js usa o mesmo
-// valor no nome do CACHE ('brewcalc-v7'), e o tests.html confere que os dois batem:
+// valor no nome do CACHE ('brewcalc-v8'), e o tests.html confere que os dois batem:
 // assim a versão mostrada na tela não tem como divergir do que está no ar, e subir a
 // versão passa a limpar o cache antigo por construção.
 //
 // O que mudou em cada versão fica no CHANGELOG.md do repositório, não no app: a
 // tela só precisa dizer qual versão está aberta.
 
-const VERSAO = 7;
+const VERSAO = 8;
 const DATA = '2026-12-07';
 const MUDANCAS_URL = 'https://github.com/fgovoni/brewcalc/blob/main/CHANGELOG.md';
 

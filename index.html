@@ -92,10 +92,11 @@
                     </div>
                 </div>
                 <div class="info-col">
-                    <span class="info-label-row"><svg class="info-icon" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M4 4h16l-6.5 8.5V20l-3 1.5v-9L4 4z"></path></svg>Cliques (C2)</span>
+                    <span class="info-label-row"><svg class="info-icon" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M4 4h16l-6.5 8.5V20l-3 1.5v-9L4 4z"></path></svg><span id="clicks-label">Cliques (C2)</span></span>
                     <div class="mini-stepper">
                         <button type="button" aria-label="Diminuir cliques" data-acao="cliquesMenos">−</button>
-                        <input type="number" id="clicks-input" min="5" max="35" step="1" inputmode="numeric" value="18" data-entrada="cliquesManual">
+                        <input type="number" id="clicks-input" min="5" max="35" step="1" inputmode="numeric" value="18" aria-label="Cliques no Timemore C2" data-entrada="cliquesManual">
+                        <input type="text" id="clicks-moedor" class="hidden" inputmode="decimal" autocomplete="off" data-entrada="cliquesMoedor" data-mudanca="cliquesMoedorConfirmado">
                         <button type="button" aria-label="Aumentar cliques" data-acao="cliquesMais">+</button>
                     </div>
                     <div class="clicks-ref-wrap">
@@ -184,7 +185,7 @@
 
             <div class="field-grid" style="margin-bottom:14px;">
                 <div>
-                    <label for="custom-clicks" class="field-label-inline">Cliques do moedor</label>
+                    <label for="custom-clicks" class="field-label-inline">Cliques no Timemore C2</label>
                     <input type="number" id="custom-clicks" class="text-input" value="18" min="5" max="35" step="1" inputmode="numeric" data-entrada="cliquesReceitaCustom" style="margin-bottom:0;">
                     <span id="custom-grind-derived" class="clicks-ref">(Média-Fina)</span>
                 </div>
@@ -337,9 +338,10 @@
                         </select>
                         <div class="mini-stepper">
                             <button type="button" aria-label="Diminuir cliques" data-acao="avaliacaoCliquesMenos">−</button>
-                            <input type="number" id="review-clicks" min="5" max="35" step="1" inputmode="numeric" placeholder="cliques" data-entrada="avaliacaoCliquesManual">
+                            <input type="text" id="review-clicks" min="5" max="35" inputmode="decimal" autocomplete="off" placeholder="cliques" data-entrada="avaliacaoCliquesManual">
                             <button type="button" aria-label="Aumentar cliques" data-acao="avaliacaoCliquesMais">+</button>
                         </div>
+                        <span id="review-clicks-unidade" class="clicks-ref">cliques no C2</span>
                     </div>
                 </div>
 

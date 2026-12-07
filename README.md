@@ -14,7 +14,7 @@ Uma calculadora interativa e aplicativo de avaliação para receitas de café co
 - **Receitas Customizadas**: Crie, edite e salve suas próprias receitas e passos de extração. Ficam no aparelho e, se você entrar com Google, também no seu Drive.
 - **Assistente de Extração (Timer)**: Acompanhamento passo a passo de cada despejo, com contagem regressiva de 3 segundos antes da largada, beep e vibração a cada etapa e tela mantida acesa durante todo o preparo.
 - **Não ficou bom? Diagnóstico do sabor**: depois de calcular, conte como a xícara saiu (azeda, amarga, aguada, forte demais, adstringente, sem graça) e como escoou em relação ao tempo previsto. O app diz o que provavelmente aconteceu e sugere **um ajuste por vez**, com o número na mão — "de 18 para 16 cliques", "de 93 para 95°C", "proporção de 1:16.7 para 1:15.7" — e um botão que aplica e refaz a receita. No 4:6 do Kasuya ele usa os próprios controles do método (balanço e força).
-- **Conversor de moedores**: as receitas contam cliques no Timemore C2; quem usa Timemore C3, Comandante C40 MK4, 1Zpresso JX ou K-Ultra, KINGrinder K6 ou Hario Skerton escolhe o seu em **Seu moedor** (o app não presume nenhum) e vê a regulagem equivalente — do jeito que se lê no moedor (ex.: `2.1.0` no JX) — embaixo dos cliques, no resumo da receita e nos ajustes do diagnóstico. A conversão passa pelo tamanho da partícula em mícrons, com os dados dos gráficos de moagem do [Honest Coffee Guide](https://honestcoffeeguide.com/coffee-grind-size-chart/), e é aproximada: um ponto de partida para ajustar no paladar.
+- **Seu moedor**: as receitas contam cliques no Timemore C2, mas o app não presume que você usa um. Escolha o seu — Timemore C3, Comandante C40 MK4, 1Zpresso JX ou K-Ultra, KINGrinder K6, Hario Skerton ou o próprio C2 — e o campo de cliques passa a mostrar e ajustar no moedor escolhido, do jeito que se lê nele (ex.: `2.1.0` no JX): o − e o + andam um passo dele, e o resumo da receita, o diagnóstico, a aba Avaliação e o cartão seguem a mesma unidade. Por baixo o app guarda o equivalente em C2. A conversão passa pelo tamanho da partícula em mícrons, com os dados dos gráficos de moagem do [Honest Coffee Guide](https://honestcoffeeguide.com/coffee-grind-size-chart/), e é aproximada: um ponto de partida para ajustar no paladar.
 - **Modo foco**: o timer em tela cheia com o passo atual em letra grande (quanto despejar e o alvo na balança), a contagem até o próximo passo e o que vem depois — legível de longe, com a chaleira na mão.
 - **Avaliação Sensorial**: Registre notas de prova (Aroma, Doçura, Acidez, Amargor, Sabor, Corpo, Retrogosto) gerando um gráfico de radar interativo, junto de temperatura, moagem e cliques do moedor.
 - **Exportação para Stories**: Gere e baixe imagens otimizadas para Instagram Stories (1080x1920) com os detalhes do preparo, do café e o gráfico de avaliação.
@@ -44,7 +44,7 @@ Nenhuma biblioteca, CDN ou fonte remota — e **nenhuma etapa de build**: os mó
 | `js/formato.js` | Formatação e validação (proporção, tempo, escape). Puro. |
 | `js/estado.js` | O que o usuário tem selecionado agora: lê os campos e resolve contra a receita. |
 | `js/timer.js` | Assistente de extração: contagem, beep, vibração, tela acesa e modo foco. |
-| `js/moedores.js` | Os moedores, com a fonte de cada um, e a conversão C2 → µm → outro moedor. Puro. |
+| `js/moedores.js` | Os moedores, com a fonte de cada um, e a conversão nos dois sentidos entre o C2 e o moedor da pessoa, passando por µm. Puro. |
 | `js/diagnostico.js` | Do sintoma ("azedo e escoou rápido") ao ajuste concreto em cliques, graus, proporção ou controles do 4:6. Puro. |
 | `js/cartao.js` | Cartão 1080x1920 e gráfico de radar, em Canvas 2D. |
 | `js/compartilhar.js` | Link com a receita embutida no endereço, e o QR correspondente. |
@@ -86,7 +86,7 @@ O ID é público; não há chave secreta. O app pede só o escopo `drive.file`, 
 
 ## 🧪 Testes
 
-`tests.html` roda no navegador, sem build nem dependências — sirva a pasta e abra o arquivo. São 1613 testes em duas camadas:
+`tests.html` roda no navegador, sem build nem dependências — sirva a pasta e abra o arquivo. São 1655 testes em duas camadas:
 
 - **Lógica pura**, importada direto dos módulos: a soma dos despejos fechando no alvo em todas as receitas e volumes (também com bypass, quando a câmara da AeroPress não comporta a água), o arredondamento da proporção, a escala das doses, a ida e volta do link de compartilhamento a rejeição de payloads de importação malformados, as regras da sincronia com o Drive, a onda do bipe do timer (cabeçalho, duração, volume e frequência dos três tons), a direção e os limites de cada ajuste do diagnóstico do sabor, a faixa de cada moedor e a conversão conferidas contra a tabela de métodos da fonte, a presença de todo módulo na lista offline do service worker e a amarra entre a versão do app e o `CACHE` do service worker.
 - **Tela**, contra o `index.html` real num iframe: que todo `data-acao` declarado no HTML resolve para uma função (e o inverso, que não há ação órfã no mapa), que um clique de verdade atravessa a delegação e chega ao efeito esperado, a regressão da dose original do autor ao trocar de aparelho, o diagnóstico aplicando o ajuste e refazendo a receita, o modo foco acompanhando o timer e a sincronia de ponta a ponta contra um Drive de mentira.

@@ -25,7 +25,10 @@ import {
     initTimerForSteps, toggleTimer, resetTimer, ensureAudioReady, clearRecipe, abrirFoco, fecharFoco,
 } from './timer.js';
 import { SINTOMAS, ESCOAMENTOS, SEM_ESCOAMENTO, diagnosticar } from './diagnostico.js';
-import { MOEDORES, REFERENCIA, FONTE as FONTE_MOEDORES, converterDoC2, textoConversao } from './moedores.js';
+import {
+    MOEDORES, REFERENCIA, FONTE as FONTE_MOEDORES, micronsEm, formatarRegulagem,
+    unidadesDoC2, c2DasUnidades, lerRegulagem, regulagemCurta,
+} from './moedores.js';
 import {
     registrarRedesenho, customRecipes, loadCustomRecipes, openRecipeBuilder,
     closeRecipeBuilder, addCustomStepRow, onCustomClicksInput, cancelCustomRecipeBuilder,
@@ -36,6 +39,7 @@ import {
     getActiveClicks, getActiveTemp, getActiveRatio, getCurrentRecipe, getBrewSummary,
     razaoFoiTocada, marcarRazaoTocada,
     getActivePosicao, posicaoFoiTocada, marcarPosicaoTocada,
+    moedorEscolhido, moedorAlvo, textoCliques,
 } from './estado.js';
 import { ratingLabels, buildRatingSliders, onRatingInput, getRatings } from './avaliacao.js';
 import { drawRadarChart, generateShareImage, downloadShareImage, shareImage } from './cartao.js';
@@ -49,12 +53,33 @@ import { iniciarDrive, sincronizarDrive, avisarMudancaLocal, acaoDrive } from '.
 
 
 
+// O − e o + andam um passo do moedor da pessoa: um clique no C3, uma marca no JX.
+// O valor guardado continua em cliques do C2, a unidade das receitas.
 function adjustClicks(amount) {
     const input = document.getElementById('clicks-input');
-    const current = parseInt(input.value);
-    input.value = clampToInput(input, (isNaN(current) ? 18 : current) + amount);
+    const current = parseFloat(input.value);
+    const base = isNaN(current) ? 18 : current;
+    const alvo = moedorAlvo();
+    if (alvo) {
+        const m = MOEDORES[alvo];
+        const u = Math.min(m.max, Math.max(m.min, unidadesDoC2(base, alvo) + amount));
+        input.value = clampToInput(input, c2DasUnidades(u, alvo));
+    } else {
+        input.value = clampToInput(input, Math.round(base) + amount);
+    }
     onClicksInput();
-    saveSettings();
+}
+
+// Digitado no campo do moedor da pessoa ("15", "2.1.0"): vale assim que for uma
+// regulagem que o moedor tem; enquanto não for, não mexe no valor guardado
+function onClicksMoedorInput() {
+    const alvo = moedorAlvo();
+    if (!alvo) return;
+    const u = lerRegulagem(alvo, document.getElementById('clicks-moedor').value);
+    if (u === null) return;
+    const input = document.getElementById('clicks-input');
+    input.value = clampToInput(input, c2DasUnidades(u, alvo));
+    onClicksInput(false);
 }
 
 function adjustTemp(amount) {
@@ -64,17 +89,16 @@ function adjustTemp(amount) {
     saveSettings();
 }
 
-function onClicksInput() {
+function onClicksInput(redesenharCampo = true) {
     document.getElementById('grind-derived').textContent = `(${clicksToGrindLevel(document.getElementById('clicks-input').value)})`;
-    atualizarConversao();
+    atualizarConversao(redesenharCampo);
     saveSettings();
 }
 
-// ---------- Conversor de moedores ----------
-// Os cliques do app são do Timemore C2; quem usa outro moedor escolhe qual, e a
-// equivalência aparece embaixo dos cliques, no resumo da receita e no diagnóstico.
+// ---------- Seu moedor ----------
 // O app é público: ninguém é presumido dono de um C2. A lista começa sem escolha,
-// e o C2 é só mais uma opção — a de quem não precisa de conversão.
+// e o C2 é só mais uma opção. Escolhido outro moedor, o campo de cliques passa a
+// mostrar e ajustar no moedor da pessoa; por baixo, #clicks-input segue em C2.
 function popularMoedores() {
     const select = document.getElementById('moedor-alvo');
     const opcoes = ['<option value="">Escolha o seu</option>'];
@@ -82,64 +106,77 @@ function popularMoedores() {
     select.innerHTML = opcoes.join('');
 }
 
-// O que a pessoa escolheu, C2 incluído ('' enquanto não escolheu)
-function moedorEscolhido() {
-    const v = document.getElementById('moedor-alvo').value;
-    return MOEDORES[v] ? v : '';
-}
-
-// Para onde converter: só quando o moedor escolhido não é o das receitas
-function moedorAlvo() {
-    const v = moedorEscolhido();
-    return v && v !== REFERENCIA ? v : '';
-}
-
-function atualizarConversao() {
-    const el = document.getElementById('moedor-equivalente');
+// Deixa o campo de cliques no moedor escolhido: rótulo, qual dos dois campos
+// aparece e o valor dele. `redesenharCampo` é false enquanto a pessoa digita no
+// campo do moedor, para não reescrever o que ela está digitando.
+function atualizarConversao(redesenharCampo = true) {
+    const nota = document.getElementById('moedor-equivalente');
+    const c2 = document.getElementById('clicks-input');
+    const campo = document.getElementById('clicks-moedor');
     const escolhido = moedorEscolhido();
-    el.classList.toggle('hidden', escolhido === REFERENCIA);
-    if (!escolhido) {
-        el.textContent = `Os cliques das receitas são do ${MOEDORES[REFERENCIA].nome}. Escolha o seu moedor e o app mostra quanto é nele.`;
+    const alvo = moedorAlvo();
+
+    const m = MOEDORES[alvo || REFERENCIA];
+    document.getElementById('clicks-label').textContent = `${m.rotulo} (${m.curto})`;
+    c2.classList.toggle('hidden', !!alvo);
+    campo.classList.toggle('hidden', !alvo);
+
+    if (!alvo) {
+        // De volta ao C2, o campo visível é o próprio valor guardado: sem casas
+        const v = parseFloat(c2.value);
+        if (!isNaN(v) && v !== Math.round(v)) c2.value = Math.round(v);
+        nota.classList.toggle('hidden', escolhido === REFERENCIA);
+        nota.textContent = escolhido ? '' :
+            `As receitas contam cliques no ${MOEDORES[REFERENCIA].nome}. Escolha o seu moedor e os cliques passam a ser os dele.`;
         return;
     }
-    const alvo = moedorAlvo();
-    if (!alvo) { el.textContent = ''; return; }
-    const cliques = document.getElementById('clicks-input').value;
-    el.innerHTML = `${escapeHtml(textoConversao(cliques, alvo))}. Aproximado: comece por aí e ajuste no paladar. ` +
-        `<a href="${FONTE_MOEDORES}" target="_blank" rel="noopener">Fonte</a>`;
+
+    const u = unidadesDoC2(c2.value, alvo);
+    if (redesenharCampo) campo.value = regulagemCurta(alvo, u);
+    campo.setAttribute('aria-label', `${m.rotulo} no ${m.nome}`);
+    const microns = Math.round(micronsEm(alvo, u));
+    const equivalenteC2 = Math.round(parseFloat(c2.value));
+    nota.classList.remove('hidden');
+    nota.innerHTML = `${escapeHtml(formatarRegulagem(alvo, u))} no ${escapeHtml(m.nome)} ≈ ${microns} µm, ` +
+        `o mesmo que ${equivalenteC2} cliques no ${MOEDORES[REFERENCIA].nome} das receitas. ` +
+        `Aproximado: comece por aí e ajuste no paladar. <a href="${FONTE_MOEDORES}" target="_blank" rel="noopener">Fonte</a>`;
 }
 
-// Regulagem curta para frases já longas: "21 cliques no Comandante C40 MK4"
-function regulagemNoAlvo(cliquesC2) {
-    const alvo = moedorAlvo();
-    if (!alvo) return '';
-    const r = converterDoC2(cliquesC2, alvo);
-    return r ? `${r.regulagem} no ${MOEDORES[alvo].nome}` : '';
+function trocarMoedor() {
+    // O valor já digitado na aba Avaliação estava no moedor anterior
+    document.getElementById('review-clicks').value = '';
+    atualizarConversao();
+    saveSettings();
 }
 
-
-
-
-
-
-
-
-
-
-
-
-
+// A aba Avaliação também fala no moedor da pessoa: o campo guarda a regulagem dele
+// ("15", "2.1.0"), e o nível de moagem sai do equivalente em C2.
+function cliquesC2DaAvaliacao() {
+    const val = document.getElementById('review-clicks').value;
+    const alvo = moedorAlvo();
+    if (!alvo) { const n = parseFloat(val); return isNaN(n) ? null : n; }
+    const u = lerRegulagem(alvo, val);
+    return u === null ? null : c2DasUnidades(u, alvo);
+}
 
 function onReviewClicksInput() {
-    const val = document.getElementById('review-clicks').value;
-    if (val === '') return;
-    document.getElementById('review-grind').value = clicksToGrindLevel(val);
+    const c2 = cliquesC2DaAvaliacao();
+    if (c2 === null) return;
+    document.getElementById('review-grind').value = clicksToGrindLevel(c2);
 }
 
 function adjustReviewClicks(amount) {
     const input = document.getElementById('review-clicks');
-    const current = parseInt(input.value);
-    input.value = clampToInput(input, (isNaN(current) ? 18 : current) + amount);
+    const alvo = moedorAlvo();
+    if (alvo) {
+        const m = MOEDORES[alvo];
+        const atual = lerRegulagem(alvo, input.value);
+        const base = atual === null ? unidadesDoC2(document.getElementById('clicks-input').value, alvo) : atual;
+        input.value = regulagemCurta(alvo, Math.min(m.max, Math.max(m.min, base + amount)));
+    } else {
+        const current = parseInt(input.value);
+        input.value = clampToInput(input, (isNaN(current) ? 18 : current) + amount);
+    }
     onReviewClicksInput();
 }
 
@@ -529,7 +566,7 @@ function generateRecipe() {
     summaryEl.style.borderLeftColor = '#6b7280';
     summaryEl.innerHTML = `
         <div class="step-time">⚙️</div>
-        <div class="step-desc">${activeClicks} cliques <b>(${activeGrindLevel})</b> · ${activeTemp}°C${regulagemNoAlvo(activeClicks) ? `<br><small>≈ ${regulagemNoAlvo(activeClicks)}</small>` : ''}</div>
+        <div class="step-desc">${escapeHtml(textoCliques(activeClicks))} <b>(${activeGrindLevel})</b> · ${activeTemp}°C</div>
     `;
     stepsContainer.appendChild(summaryEl);
 
@@ -610,7 +647,7 @@ function renderDiagnostico() {
 
     const recipe = getCurrentRecipe();
     const atual = {
-        cliques: parseInt(document.getElementById('clicks-input').value),
+        cliques: parseFloat(document.getElementById('clicks-input').value),
         temp: parseInt(document.getElementById('temp-input').value),
         // A proporção como aparece na tela: 16.7, não 16.666…
         razao: parseFloat(formatRatio(getActiveRatio(recipe))),
@@ -622,19 +659,28 @@ function renderDiagnostico() {
     const r = diagnosticar(diag.sintoma, diag.escoamento || 'no_tempo', atual, kasuya);
     diag.ajustes = r.ajustes;
 
-    const noOutro = a => {
-        if (a.campo !== 'cliques' || !moedorAlvo()) return '';
-        const de = converterDoC2(a.de, moedorAlvo());
-        const para = converterDoC2(a.para, moedorAlvo());
-        // Moedor de passo largo (Skerton) pode não ter diferença nenhuma: melhor dizer
-        if (de.regulagem === para.regulagem) return `<small>no ${MOEDORES[moedorAlvo()].nome}, a mudança é menor que um passo dele</small>`;
-        return `<small>no ${MOEDORES[moedorAlvo()].nome}: de ${de.regulagem} para ${para.regulagem}</small>`;
-    };
+    // Em outro moedor, o ajuste de moagem é dito e aplicado em passos dele. Num
+    // moedor de passo largo (Skerton) a sugestão em C2 pode nem mudar de entalhe:
+    // aí vale um passo dele, na mesma direção.
+    const alvo = moedorAlvo();
+    if (alvo) diag.ajustes.forEach(a => {
+        if (a.campo !== 'cliques') return;
+        const m = MOEDORES[alvo];
+        const de = unidadesDoC2(a.de, alvo);
+        let para = unidadesDoC2(a.para, alvo);
+        if (para === de) para = Math.min(m.max, Math.max(m.min, de + Math.sign(a.para - a.de)));
+        if (para === de) return;
+        a.para = c2DasUnidades(para, alvo);
+        const fino = para < de;
+        const sufixo = m.formato === 'cliques' ? ' cliques' : '';
+        const valor = u => m.formato === 'entalhe' ? `entalhe ${u}` : regulagemCurta(alvo, u);
+        a.texto = `${fino ? 'Moa mais fino' : 'Moa mais grosso'}: de ${valor(de)} para ${valor(para)}${sufixo} no ${m.curto}`;
+    });
     const ajustes = r.ajustes.map((a, i) => `
         <div class="diag-ajuste${i === 0 ? ' recomendado' : ''}">
             <div>
                 <span class="diag-tag">${i === 0 ? 'Mude isto' : 'Se não resolver'}</span>
-                <b>${a.texto}</b>${noOutro(a)}
+                <b>${a.texto}</b>
                 <small>${a.motivo}</small>
             </div>
             <button type="button" class="copy-btn" data-acao="diagAplicar" data-indice="${i}">Aplicar</button>
@@ -744,7 +790,13 @@ function switchTab(tab) {
         const tempField = document.getElementById('review-temp');
         if (!tempField.value) tempField.value = document.getElementById('temp-input').value;
         const clicksField = document.getElementById('review-clicks');
-        if (!clicksField.value) clicksField.value = document.getElementById('clicks-input').value;
+        if (!clicksField.value) {
+            const c2 = document.getElementById('clicks-input').value;
+            const alvo = moedorAlvo();
+            clicksField.value = alvo ? regulagemCurta(alvo, unidadesDoC2(c2, alvo)) : Math.round(parseFloat(c2));
+        }
+        const alvoAval = MOEDORES[moedorAlvo() || REFERENCIA];
+        document.getElementById('review-clicks-unidade').textContent = `${alvoAval.rotulo.toLowerCase()} no ${alvoAval.curto}`;
         onReviewClicksInput();
         updateBrewSummary();
     }
@@ -956,7 +1008,9 @@ const ACOES = {
     cliquesMenos: () => adjustClicks(-1),
     cliquesMais: () => adjustClicks(1),
     cliquesManual: () => onClicksInput(),
-    moedor: () => { atualizarConversao(); saveSettings(); },
+    moedor: () => trocarMoedor(),
+    cliquesMoedor: () => onClicksMoedorInput(),
+    cliquesMoedorConfirmado: () => atualizarConversao(),
 
     // Proporção, água e café
     razaoMenos: () => adjustRatio(-0.5),
