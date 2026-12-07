@@ -1,6 +1,6 @@
 # O que mudou no BrewCalc
 
-Uma entrada por versão, da mais nova para a mais antiga. O número é o que a aba Sobre do app mostra, e cada versão tem uma tag `vN` no repositório.
+Uma entrada por versão, da mais nova para a mais antiga. O número é o que a aba Sobre do app mostra.
 
 ## Versão 7 · 07/12/2026
 

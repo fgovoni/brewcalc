@@ -5,8 +5,8 @@
 // assim a versão mostrada na tela não tem como divergir do que está no ar, e subir a
 // versão passa a limpar o cache antigo por construção.
 //
-// O que mudou em cada versão fica no CHANGELOG.md do repositório (e cada versão tem
-// uma tag vN), não no app: a tela só precisa dizer qual versão está aberta.
+// O que mudou em cada versão fica no CHANGELOG.md do repositório, não no app: a
+// tela só precisa dizer qual versão está aberta.
 
 const VERSAO = 7;
 const DATA = '2026-12-07';

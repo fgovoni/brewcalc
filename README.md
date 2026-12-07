@@ -19,7 +19,7 @@ Uma calculadora interativa e aplicativo de avaliação para receitas de café co
 - **Avaliação Sensorial**: Registre notas de prova (Aroma, Doçura, Acidez, Amargor, Sabor, Corpo, Retrogosto) gerando um gráfico de radar interativo, junto de temperatura, moagem e cliques do moedor.
 - **Exportação para Stories**: Gere e baixe imagens otimizadas para Instagram Stories (1080x1920) com os detalhes do preparo, do café e o gráfico de avaliação.
 - **Interface**: Design responsivo, minimalista e com alternância entre Tema Claro e Escuro.
-- **Aba Sobre**: mostra a versão aberta e confere, com internet, se há uma mais nova no ar — para saber no celular se o app que abriu é o último. O que mudou em cada versão fica no [CHANGELOG.md](CHANGELOG.md), e cada versão tem uma tag `vN`. A versão é a mesma do `CACHE` do service worker, e os testes reprovam se os dois se separarem.
+- **Aba Sobre**: mostra a versão aberta e confere, com internet, se há uma mais nova no ar — para saber no celular se o app que abriu é o último. O que mudou em cada versão fica no [CHANGELOG.md](CHANGELOG.md). A versão é a mesma do `CACHE` do service worker, e os testes reprovam se os dois se separarem.
 - **Sincronia com o Google Drive**: entrando com Google, as receitas customizadas e os últimos valores da tela vão para um `BrewCalc.json` no seu Meu Drive, e outro aparelho com a mesma conta recebe as mesmas receitas. O aparelho continua guardando a sua cópia, então sem rede o app abre igual e envia o que mudou quando a rede volta.
 - **Funciona offline**: instalável na tela inicial do celular e abre sem rede — pensado para o uso real, com o aparelho ao lado da balança na cozinha.
 
