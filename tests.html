@@ -39,6 +39,7 @@ import { deviceData } from './js/receitas-dados.js';
 import { toBase64Url, buildRecipeShareUrl, decodeRecipeFromParam, generateRecipeQR } from './js/compartilhar.js';
 import { montarConteudo, serializar, montarArquivo, lerArquivo, decidir, mesclar, lerRetornoLogin } from './js/sincronia.js';
 import { CLIENT_ID } from './js/drive.js';
+import { wavDoTom } from './js/timer.js';
 
 let ok = 0, fail = 0, grupoAtual = '', falhasDoGrupo = [], testesDoGrupo = 0;
 const saida = document.getElementById('saida');
@@ -91,6 +92,7 @@ async function iniciarBateria() {
         normalizeCustomRecipe, deviceData, toBase64Url, buildRecipeShareUrl,
         decodeRecipeFromParam, generateRecipeQR,
         montarConteudo, serializar, montarArquivo, lerArquivo, decidir, mesclar, lerRetornoLogin,
+        wavDoTom,
     };
     // Sem isto uma exceção no meio da bateria interrompia tudo e o placar ficava
     // parado em "Carregando…" — parecia travamento, não falha.
@@ -328,6 +330,55 @@ async function rodar(A) {
         t('temp por torra do autor', kas.value === 83 && kas.adjusted === false);
         t('ajuste por torra é marcado', A.getRecipeTemp(A.deviceData.v60.recipes.hoffmann, 'light').adjusted === true);
         t('temp base não é marcada como ajuste', A.getRecipeTemp(A.deviceData.v60.recipes.hoffmann, 'medium').adjusted === false);
+    }
+
+    // ---------- Som do timer ----------
+    // O bipe só de oscilador saía mudo no Android. Agora ele também é um WAV tocado
+    // por um <audio>, e é esse WAV que estes testes conferem: se ele vier torto, o
+    // timer apita errado ou não apita, e nada na tela denuncia.
+    grupo('WAV do bipe tem cabeçalho e onda válidos');
+    {
+        const lerWav = (uri) => {
+            const bin = atob(uri.split(',')[1]);
+            const bytes = Uint8Array.from(bin, c => c.charCodeAt(0));
+            const dv = new DataView(bytes.buffer);
+            const texto = (pos, n) => String.fromCharCode(...bytes.slice(pos, pos + n));
+            const total = dv.getUint32(40, true) / 2;
+            const v = [];
+            for (let i = 0; i < total; i++) v.push(dv.getInt16(44 + i * 2, true) / 32767);
+            return {
+                riff: texto(0, 4), wave: texto(8, 4), data: texto(36, 4),
+                canais: dv.getUint16(22, true), taxa: dv.getUint32(24, true),
+                bits: dv.getUint16(34, true), v,
+            };
+        };
+        // Dois cruzamentos de zero por ciclo: devolve a frequência da onda gravada.
+        const freqDe = (v, dur) => {
+            let cruzou = 0;
+            for (let i = 1; i < v.length; i++) if ((v[i - 1] < 0) !== (v[i] < 0)) cruzou++;
+            return cruzou / 2 / dur;
+        };
+
+        const uri = A.wavDoTom(880, 0.5);
+        t('vem como data URI de WAV', uri.startsWith('data:audio/wav;base64,'));
+        const w = lerWav(uri);
+        t('cabeçalho RIFF/WAVE/data', w.riff === 'RIFF' && w.wave === 'WAVE' && w.data === 'data');
+        t('mono, 22050 Hz, 16 bits', w.canais === 1 && w.taxa === 22050 && w.bits === 16);
+        t('duração bate com a pedida', w.v.length === Math.floor(22050 * 0.5), `${w.v.length} amostras`);
+
+        const pico = Math.max(...w.v.map(Math.abs));
+        t('pico chega ao volume do oscilador', pico > 0.28 && pico <= 0.3, `pico ${pico.toFixed(4)}`);
+        t('começa em silêncio', Math.abs(w.v[0]) < 0.001, String(w.v[0]));
+        t('termina em silêncio', Math.abs(w.v[w.v.length - 1]) < 0.01);
+
+        t('880 Hz no bipe do passo', Math.abs(freqDe(w.v, 0.5) - 880) < 5, freqDe(w.v, 0.5).toFixed(1));
+        t('600 Hz no tique da contagem', Math.abs(freqDe(lerWav(A.wavDoTom(600, 0.15)).v, 0.15) - 600) < 10);
+        t('1046 Hz na largada', Math.abs(freqDe(lerWav(A.wavDoTom(1046, 0.35)).v, 0.35) - 1046) < 10);
+
+        // Cada tom tem que ser um WAV próprio: cache com chave errada faria tique,
+        // passo e largada saírem com o mesmo som.
+        t('tons diferentes geram WAVs diferentes', A.wavDoTom(880, 0.5) !== A.wavDoTom(600, 0.15));
+        t('mesmo tom gera sempre o mesmo WAV', A.wavDoTom(880, 0.5) === A.wavDoTom(880, 0.5));
     }
 
     // ---------- Segurança ----------

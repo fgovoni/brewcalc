@@ -23,7 +23,7 @@ Uma calculadora interativa e aplicativo de avaliação para receitas de café co
 
 - **HTML5 & CSS3**: Layout limpo usando variáveis CSS e design responsivo, sem dependência de bibliotecas externas.
 - **JavaScript Vanilla em módulos ES**: Toda a lógica de cálculo, manipulação de áudio, geração de canvas (gráficos) e salvamento local.
-- **APIs do navegador**: Web Audio API para os beeps, Vibration API no celular, Screen Wake Lock API para manter a tela acesa durante o preparo e Canvas 2D para o gráfico de radar e o card de compartilhamento.
+- **APIs do navegador**: os beeps saem de um `<audio>` com o WAV gerado em memória, com a Web Audio API como reserva; Vibration API no celular, Screen Wake Lock API para manter a tela acesa durante o preparo e Canvas 2D para o gráfico de radar e o card de compartilhamento.
 - **Gerador de QR próprio**: Implementado no próprio projeto, sem CDN nem pacote externo.
 
 Nenhuma biblioteca, CDN ou fonte remota — e **nenhuma etapa de build**: os módulos ES são carregados direto pelo navegador.
@@ -79,7 +79,7 @@ O ID é público; não há chave secreta. O app pede só o escopo `drive.file`, 
 
 ## 🧪 Testes
 
-`tests.html` roda no navegador, sem build nem dependências — sirva a pasta e abra o arquivo. São 1075 testes em duas camadas:
+`tests.html` roda no navegador, sem build nem dependências — sirva a pasta e abra o arquivo. São 1087 testes em duas camadas:
 
-- **Lógica pura**, importada direto dos módulos: a soma dos despejos fechando no alvo em todas as receitas e volumes (também com bypass, quando a câmara da AeroPress não comporta a água), o arredondamento da proporção, a escala das doses, a ida e volta do link de compartilhamento a rejeição de payloads de importação malformados e as regras da sincronia com o Drive.
+- **Lógica pura**, importada direto dos módulos: a soma dos despejos fechando no alvo em todas as receitas e volumes (também com bypass, quando a câmara da AeroPress não comporta a água), o arredondamento da proporção, a escala das doses, a ida e volta do link de compartilhamento a rejeição de payloads de importação malformados, as regras da sincronia com o Drive e a onda do bipe do timer (cabeçalho, duração, volume e frequência dos três tons).
 - **Tela**, contra o `index.html` real num iframe: que todo `data-acao` declarado no HTML resolve para uma função (e o inverso, que não há ação órfã no mapa), que um clique de verdade atravessa a delegação e chega ao efeito esperado, a regressão da dose original do autor ao trocar de aparelho e a sincronia de ponta a ponta contra um Drive de mentira.

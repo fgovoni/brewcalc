@@ -20,11 +20,93 @@ let timerAnchor = null;
 
 let timerAudioCtx = null;
 
+// Os bipes também existem como <audio>, um elemento por tom. O oscilador do Web Audio
+// sozinho não pede audio focus ao Android, e os navegadores de celular restringiram
+// esse som: ele saía mudo no aparelho enquanto a vibração continuava funcionando, em
+// Chrome e Samsung Internet, com o mesmo celular tocando vídeo normalmente. Um elemento
+// de mídia pede o foco como qualquer app de música.
+const tons = new Map();
+
+// Os três tons do timer: passo, tique da contagem e largada.
+const TONS = [[880, 0.5], [600, 0.15], [1046, 0.35]];
+
 let countdownInterval = null;
 
 let isCountingDown = false;
 
 let wakeLock = null;
+
+// Envoltória do bipe, a mesma nos dois caminhos: sobe de quase nada até o pico em
+// 20 ms e decai de volta até o fim. Exponencial dos dois lados, porque é assim que o
+// exponentialRampToValueAtTime do oscilador sempre soou.
+const ATAQUE = 0.02;
+const PICO = 0.3;
+const SILENCIO = 0.0001;
+
+function amplitudeEm(t, duration) {
+    if (t < ATAQUE) return SILENCIO * Math.pow(PICO / SILENCIO, t / ATAQUE);
+    return PICO * Math.pow(SILENCIO / PICO, (t - ATAQUE) / (duration - ATAQUE));
+}
+
+// Monta o WAV do tom em memória e devolve como data URI. É data URI, e não arquivo,
+// porque o app não ganha recurso externo nem entrada nova na lista offline do sw.js.
+function wavDoTom(freq, duration) {
+    const taxa = 22050;
+    const amostras = Math.floor(taxa * duration);
+    const buf = new ArrayBuffer(44 + amostras * 2);
+    const dv = new DataView(buf);
+    const texto = (pos, s) => { for (let i = 0; i < s.length; i++) dv.setUint8(pos + i, s.charCodeAt(i)); };
+    texto(0, 'RIFF');
+    dv.setUint32(4, 36 + amostras * 2, true);
+    texto(8, 'WAVE');
+    texto(12, 'fmt ');
+    dv.setUint32(16, 16, true);      // tamanho do bloco fmt
+    dv.setUint16(20, 1, true);       // PCM
+    dv.setUint16(22, 1, true);       // mono
+    dv.setUint32(24, taxa, true);
+    dv.setUint32(28, taxa * 2, true); // bytes por segundo
+    dv.setUint16(32, 2, true);       // bytes por amostra
+    dv.setUint16(34, 16, true);      // bits por amostra
+    texto(36, 'data');
+    dv.setUint32(40, amostras * 2, true);
+    for (let i = 0; i < amostras; i++) {
+        const t = i / taxa;
+        const v = amplitudeEm(t, duration) * Math.sin(2 * Math.PI * freq * t);
+        dv.setInt16(44 + i * 2, Math.round(v * 32767), true);
+    }
+    const bytes = new Uint8Array(buf);
+    let bin = '';
+    for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+    return 'data:audio/wav;base64,' + btoa(bin);
+}
+
+function tomDe(freq, duration) {
+    const chave = `${freq}:${duration}`;
+    if (!tons.has(chave)) {
+        const el = new Audio(wavDoTom(freq, duration));
+        el.preload = 'auto';
+        tons.set(chave, el);
+    }
+    return tons.get(chave);
+}
+
+// Android só libera um <audio> para tocar sozinho depois de um play() dentro de um
+// gesto. Os bipes saem de um setInterval, então o destravamento tem que acontecer
+// aqui, em silêncio, enquanto ainda estamos dentro do toque.
+function destravarTons() {
+    for (const [freq, duration] of TONS) {
+        try {
+            const el = tomDe(freq, duration);
+            if (el.dataset.destravado) continue;
+            const volume = el.volume;
+            el.volume = 0;
+            const voltar = () => { el.pause(); el.currentTime = 0; el.volume = volume; };
+            const p = el.play();
+            if (p && p.then) p.then(() => { el.dataset.destravado = '1'; voltar(); }, voltar);
+            else { el.dataset.destravado = '1'; voltar(); }
+        } catch (e) { /* o navegador recusou o destravamento — o oscilador cobre */ }
+    }
+}
 
 // Android e iOS entregam o AudioContext suspenso: sem um resume() dentro
 // de um gesto do usuário, os beeps ficam mudos (a vibração ainda funciona).
@@ -42,9 +124,10 @@ function ensureAudioReady() {
         }
         if (timerAudioCtx.state === 'suspended') timerAudioCtx.resume();
     } catch (e) { /* Web Audio indisponível neste navegador — ignora */ }
+    destravarTons();
 }
 
-function playBeep(freq, duration, vibratePattern) {
+function tocarPeloOscilador(freq, duration) {
     try {
         ensureAudioReady();
         if (!timerAudioCtx) throw new Error('sem Web Audio');
@@ -54,12 +137,29 @@ function playBeep(freq, duration, vibratePattern) {
         osc.connect(gain);
         gain.connect(timerAudioCtx.destination);
         const now = timerAudioCtx.currentTime;
-        gain.gain.setValueAtTime(0.0001, now);
-        gain.gain.exponentialRampToValueAtTime(0.3, now + 0.02);
-        gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+        gain.gain.setValueAtTime(SILENCIO, now);
+        gain.gain.exponentialRampToValueAtTime(PICO, now + ATAQUE);
+        gain.gain.exponentialRampToValueAtTime(SILENCIO, now + duration);
         osc.start(now);
         osc.stop(now + duration + 0.05);
     } catch (e) { /* Web Audio indisponível neste navegador — ignora */ }
+}
+
+// Tenta primeiro o elemento de mídia, que é o caminho que o celular deixa soar, e só
+// cai no oscilador se o navegador recusar o play().
+function tocarTom(freq, duration) {
+    try {
+        const el = tomDe(freq, duration);
+        el.currentTime = 0;
+        const p = el.play();
+        if (p && p.catch) p.catch(() => tocarPeloOscilador(freq, duration));
+        return;
+    } catch (e) { /* sem elemento de mídia neste navegador — cai no oscilador */ }
+    tocarPeloOscilador(freq, duration);
+}
+
+function playBeep(freq, duration, vibratePattern) {
+    tocarTom(freq, duration);
     if (navigator.vibrate && vibratePattern) navigator.vibrate(vibratePattern);
 }
 
@@ -226,4 +326,4 @@ function clearRecipe() {
     resetTimer();
 }
 
-export { initTimerForSteps, toggleTimer, resetTimer, ensureAudioReady, clearRecipe };
+export { initTimerForSteps, toggleTimer, resetTimer, ensureAudioReady, clearRecipe, wavDoTom };
