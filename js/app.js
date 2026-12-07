@@ -10,7 +10,7 @@ import {
     escapeHtml, clicksToGrindLevel, formatTime, parseTimeToSeconds,
     formatRatio, clampToInput, formatDateBR, dataPorExtenso, numeroValido, textoValido,
 } from './formato.js';
-import { VERSAO, MUDANCAS } from './versao.js';
+import { VERSAO, DATA, RELEASES, versaoNoTexto } from './versao.js';
 import {
     passosComBypass, posicaoAdaptada, construtorNaPosicao,
     getDefaultClicks, getRecipeTemp, getDefaultTemp,
@@ -73,24 +73,36 @@ function onClicksInput() {
 // ---------- Conversor de moedores ----------
 // Os cliques do app são do Timemore C2; quem usa outro moedor escolhe qual, e a
 // equivalência aparece embaixo dos cliques, no resumo da receita e no diagnóstico.
+// O app é público: ninguém é presumido dono de um C2. A lista começa sem escolha,
+// e o C2 é só mais uma opção — a de quem não precisa de conversão.
 function popularMoedores() {
     const select = document.getElementById('moedor-alvo');
-    const opcoes = [`<option value="">Não, uso o ${MOEDORES[REFERENCIA].nome}</option>`];
-    Object.entries(MOEDORES).forEach(([id, m]) => {
-        if (id !== REFERENCIA) opcoes.push(`<option value="${id}">${m.nome}</option>`);
-    });
+    const opcoes = ['<option value="">Escolha o seu</option>'];
+    Object.entries(MOEDORES).forEach(([id, m]) => opcoes.push(`<option value="${id}">${m.nome}</option>`));
     select.innerHTML = opcoes.join('');
 }
 
-function moedorAlvo() {
+// O que a pessoa escolheu, C2 incluído ('' enquanto não escolheu)
+function moedorEscolhido() {
     const v = document.getElementById('moedor-alvo').value;
     return MOEDORES[v] ? v : '';
 }
 
+// Para onde converter: só quando o moedor escolhido não é o das receitas
+function moedorAlvo() {
+    const v = moedorEscolhido();
+    return v && v !== REFERENCIA ? v : '';
+}
+
 function atualizarConversao() {
     const el = document.getElementById('moedor-equivalente');
+    const escolhido = moedorEscolhido();
+    el.classList.toggle('hidden', escolhido === REFERENCIA);
+    if (!escolhido) {
+        el.textContent = `Os cliques das receitas são do ${MOEDORES[REFERENCIA].nome}. Escolha o seu moedor e o app mostra quanto é nele.`;
+        return;
+    }
     const alvo = moedorAlvo();
-    el.classList.toggle('hidden', !alvo);
     if (!alvo) { el.textContent = ''; return; }
     const cliques = document.getElementById('clicks-input').value;
     el.innerHTML = `${escapeHtml(textoConversao(cliques, alvo))}. Aproximado: comece por aí e ajuste no paladar. ` +
@@ -234,7 +246,7 @@ function saveSettings() {
             posicao: document.getElementById('posicao').value,
             posicaoTocada: posicaoFoiTocada(),
             ratioTouched: razaoFoiTocada(),
-            moedor: moedorAlvo()
+            moedor: moedorEscolhido()
         }));
     } catch (e) { /* localStorage indisponível (ex: modo privado) — ignora silenciosamente */ }
     avisarMudancaLocal();
@@ -739,20 +751,37 @@ function switchTab(tab) {
 }
 
 // A aba Sobre não depende de nada da tela: monta uma vez na abertura, a partir do
-// js/versao.js. A versão mostrada é a do topo da lista, para não haver um segundo
-// lugar onde o número possa ficar para trás.
+// js/versao.js. O histórico de mudanças mora nas releases do GitHub.
 function renderSobre() {
-    const atual = MUDANCAS[0];
     document.getElementById('sobre-versao').textContent =
-        `Versão ${VERSAO} · ${dataPorExtenso(atual.data)}`;
-    document.getElementById('sobre-mudancas').innerHTML = MUDANCAS.map(m => `
-        <div class="novidade">
-            <div class="novidade-versao">Versão ${m.versao} <span>${dataPorExtenso(m.data)}</span></div>
-            <ul>${m.itens.map(i => `<li>${escapeHtml(i)}</li>`).join('')}</ul>
-        </div>
-    `).join('');
+        `Versão ${VERSAO} · ${dataPorExtenso(DATA)}`;
+    document.getElementById('sobre-releases').href = RELEASES;
 }
 
+// Diz se a versão aberta é a que está no ar. Busca o versao.js publicado com um
+// parâmetro único: o navegador não tem cópia dele, e o service worker também não —
+// sem rede o pedido falha em vez de responder com a versão guardada, que diria
+// "está atualizado" sem ter conferido nada.
+async function conferirAtualizacao() {
+    const el = document.getElementById('sobre-atualizacao');
+    el.className = 'sobre-atualizacao';
+    el.textContent = 'Conferindo se há versão nova…';
+    try {
+        const resp = await fetch(`js/versao.js?conferir=${Date.now()}`, { cache: 'no-store' });
+        if (!resp.ok) throw new Error(String(resp.status));
+        const noAr = versaoNoTexto(await resp.text());
+        if (noAr === null) throw new Error('sem número');
+        if (noAr > VERSAO) {
+            el.classList.add('desatualizado');
+            el.textContent = `Há uma versão nova no ar (${noAr}). Feche e abra o app com internet para atualizar.`;
+        } else {
+            el.classList.add('atualizado');
+            el.textContent = '✓ É a versão mais recente.';
+        }
+    } catch (e) {
+        el.textContent = 'Sem internet agora: não deu para conferir se há versão nova.';
+    }
+}
 
 function updateBrewSummary() {
     const { method, dose, settings } = getBrewSummary();
@@ -911,7 +940,7 @@ const ACOES = {
     drive: () => acaoDrive(),
     abaCalculadora: () => switchTab('calc'),
     abaAvaliacao: () => switchTab('review'),
-    abaSobre: () => switchTab('sobre'),
+    abaSobre: () => { switchTab('sobre'); conferirAtualizacao(); },
 
     // Seleção de receita
     aparelho: () => onDeviceChange(),

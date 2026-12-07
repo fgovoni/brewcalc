@@ -34,7 +34,7 @@ carregado no iframe. Precisa ser servido por http(s): módulo ES não abre por <
 // Importa o que é puro sem passar pelo app: se um teste de cálculo quebrar, o
 // problema está no módulo, não na tela.
 import { escapeHtml, clicksToGrindLevel, formatTime, parseTimeToSeconds, formatRatio, clampToInput, dataPorExtenso } from './js/formato.js';
-import { VERSAO, MUDANCAS } from './js/versao.js';
+import { VERSAO, DATA, RELEASES, versaoNoTexto } from './js/versao.js';
 import { renderRecipeSteps, passosComBypass, posicaoAdaptada, construtorNaPosicao, getRecipeTemp, buildCustomRecipeObject, temMeta, normalizeCustomRecipe } from './js/receitas.js';
 import { deviceData } from './js/receitas-dados.js';
 import { toBase64Url, buildRecipeShareUrl, decodeRecipeFromParam, generateRecipeQR } from './js/compartilhar.js';
@@ -1338,26 +1338,12 @@ async function rodar(A) {
     }
 
     // A versão é escrita à mão (não há build), então o que a sustenta é esta amarra:
-    // o número na tela é o mesmo do CACHE do service worker, e a lista de novidades
-    // começa justamente nele.
-    grupo('Versão do app e lista de novidades');
+    // o número na tela é o mesmo do CACHE do service worker.
+    grupo('Versão do app');
     {
         t('a versão é um inteiro positivo', Number.isInteger(VERSAO) && VERSAO > 0, String(VERSAO));
-        t('a lista de novidades não está vazia', MUDANCAS.length > 0);
-        t('a entrada do topo é a versão atual', MUDANCAS[0].versao === VERSAO,
-          `${MUDANCAS[0].versao} ≠ ${VERSAO}`);
-        t('as versões descem sem repetir',
-          MUDANCAS.every((m, i) => i === 0 || MUDANCAS[i - 1].versao > m.versao),
-          MUDANCAS.map(m => m.versao).join(', '));
-        t('as datas descem junto',
-          MUDANCAS.every((m, i) => i === 0 || MUDANCAS[i - 1].data >= m.data),
-          MUDANCAS.map(m => m.data).join(', '));
-        t('toda entrada tem data no formato ISO',
-          MUDANCAS.every(m => /^\d{4}-\d{2}-\d{2}$/.test(m.data)),
-          MUDANCAS.map(m => m.data).join(', '));
-        t('toda entrada tem ao menos um item com texto',
-          MUDANCAS.every(m => Array.isArray(m.itens) && m.itens.length > 0
-            && m.itens.every(i => typeof i === 'string' && i.trim().length > 0)));
+        t('a data está no formato ISO', /^\d{4}-\d{2}-\d{2}$/.test(DATA), DATA);
+        t('as releases ficam no GitHub do projeto', RELEASES === 'https://github.com/fgovoni/brewcalc/releases', RELEASES);
 
         t('a data sai por extenso', dataPorExtenso('2026-12-07') === '7 de dezembro de 2026',
           dataPorExtenso('2026-12-07'));
@@ -1365,6 +1351,11 @@ async function rodar(A) {
           dataPorExtenso('2026-01-01'));
         t('data vazia não vira texto quebrado', dataPorExtenso('') === '' && dataPorExtenso(undefined) === '');
         t('data inválida volta como veio', dataPorExtenso('abacaxi') === 'abacaxi');
+
+        // A conferência de atualização lê o número do versao.js publicado
+        const publicado = await (await fetch('./js/versao.js')).text();
+        t('o número sai do texto do versao.js', versaoNoTexto(publicado) === VERSAO, String(versaoNoTexto(publicado)));
+        t('texto sem número devolve null', versaoNoTexto('nada aqui') === null);
 
         // Se o CACHE ficasse para trás, a versão na tela mentiria sobre o que o
         // aparelho guardou offline.
@@ -1391,14 +1382,13 @@ async function rodar(A) {
             t('mostra a versão publicada',
               d.getElementById('sobre-versao').textContent.startsWith(`Versão ${VERSAO} ·`),
               d.getElementById('sobre-versao').textContent);
-            const entradas = d.querySelectorAll('#sobre-mudancas .novidade');
-            t('lista uma entrada por versão', entradas.length === MUDANCAS.length,
-              `${entradas.length} ≠ ${MUDANCAS.length}`);
-            t('a primeira entrada traz os itens da versão atual',
-              entradas[0].querySelectorAll('li').length === MUDANCAS[0].itens.length);
-            t('e o texto do item chega inteiro na tela',
-              entradas[0].querySelector('li').textContent === MUDANCAS[0].itens[0],
-              entradas[0].querySelector('li').textContent);
+            t('o histórico não mora mais no app', !d.getElementById('sobre-mudancas'));
+            t('o link leva às releases', d.getElementById('sobre-releases').href === RELEASES,
+              d.getElementById('sobre-releases').href);
+            const status = d.getElementById('sobre-atualizacao');
+            await esperar(600);
+            t('confere e diz que é a mais recente', status.textContent === '✓ É a versão mais recente.',
+              status.textContent);
 
             clicar('abaCalculadora');
             t('voltar para a calculadora esconde a Sobre',
@@ -1690,10 +1680,18 @@ async function rodar(A) {
         const cliques = d.getElementById('clicks-input');
         const antes = { device: aparelho.value, recipe: receita.value, moedor: sel.value };
         try {
-            t('uma opção por moedor, mais a do C2', sel.options.length === Object.keys(MOEDORES).length,
+            // O app é público: a lista não presume moedor nenhum
+            t('uma opção por moedor, mais a de escolher', sel.options.length === Object.keys(MOEDORES).length + 1,
               `${sel.options.length}`);
+            t('a primeira opção é escolher, não um moedor', sel.options[0].value === '' && sel.options[0].text === 'Escolha o seu',
+              sel.options[0].text);
+            t('o C2 é só mais uma opção', Array.from(sel.options).some(o => o.value === 'c2'));
             sel.value = ''; mudar(sel);
-            t('sem moedor escolhido, não mostra conversão', txt.classList.contains('hidden'));
+            t('sem escolha, explica de onde vêm os cliques', !txt.classList.contains('hidden')
+              && txt.textContent.includes('Escolha o seu moedor'), txt.textContent);
+            sel.value = 'c2'; mudar(sel);
+            t('com o C2, não há o que converter', txt.classList.contains('hidden'));
+            t('e a escolha do C2 também fica gravada', JSON.parse(w.localStorage.getItem('brewcalc-settings')).moedor === 'c2');
 
             aparelho.value = 'v60'; mudar(aparelho);
             receita.value = 'hoffmann'; mudar(receita);

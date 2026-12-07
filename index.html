@@ -92,7 +92,7 @@
                     </div>
                 </div>
                 <div class="info-col">
-                    <span class="info-label-row"><svg class="info-icon" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M4 4h16l-6.5 8.5V20l-3 1.5v-9L4 4z"></path></svg>Cliques</span>
+                    <span class="info-label-row"><svg class="info-icon" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M4 4h16l-6.5 8.5V20l-3 1.5v-9L4 4z"></path></svg>Cliques (C2)</span>
                     <div class="mini-stepper">
                         <button type="button" aria-label="Diminuir cliques" data-acao="cliquesMenos">−</button>
                         <input type="number" id="clicks-input" min="5" max="35" step="1" inputmode="numeric" value="18" data-entrada="cliquesManual">
@@ -102,15 +102,15 @@
                         <span id="grind-derived" class="clicks-ref">(Média-Fina)</span>
                         <details class="clicks-info">
                             <summary aria-label="Sobre a referência de cliques">i</summary>
-                            <div class="popover">Referência calibrada para o moedor <b>Timemore C2</b>. Usa outro? Escolha logo abaixo e o app converte. A moagem entre parênteses é calculada a partir do número de cliques; ajuste livremente.</div>
+                            <div class="popover">Referência calibrada para o moedor <b>Timemore C2</b>. Usa outro? Escolha em <b>Seu moedor</b>, logo abaixo, e o app converte. A moagem entre parênteses é calculada a partir do número de cliques; ajuste livremente.</div>
                         </details>
                     </div>
                 </div>
             </div>
 
             <div class="conversor">
-                <label for="moedor-alvo" class="field-label-inline">Usa outro moedor?</label>
-                <select id="moedor-alvo" aria-label="Converter os cliques do Timemore C2 para outro moedor" data-mudanca="moedor"></select>
+                <label for="moedor-alvo" class="field-label-inline">Seu moedor</label>
+                <select id="moedor-alvo" aria-label="Seu moedor: as receitas contam cliques no Timemore C2 e o app converte para o seu" data-mudanca="moedor"></select>
                 <p id="moedor-equivalente" class="conversor-texto hidden"></p>
             </div>
 
@@ -372,13 +372,9 @@
             <div class="card">
                 <h2 style="margin-bottom:10px;">BrewCalc</h2>
                 <p id="sobre-versao" class="sobre-versao"></p>
+                <p id="sobre-atualizacao" class="sobre-atualizacao" role="status"></p>
                 <p class="sobre-texto">Calculadora de receitas de café coado com os métodos de baristas campeões, timer de extração e avaliação sensorial. Abre sem rede e guarda tudo no próprio aparelho — só sai de lá para o seu Google Drive, se você entrar com o Google.</p>
-                <p class="sobre-texto"><a href="https://github.com/fgovoni/brewcalc" target="_blank" rel="noopener">Código e receitas conferidas no GitHub</a></p>
-            </div>
-
-            <div class="card">
-                <h2 style="margin-bottom:16px;">Novidades</h2>
-                <div id="sobre-mudancas"></div>
+                <p class="sobre-texto"><a id="sobre-releases" target="_blank" rel="noopener">O que mudou em cada versão</a> · <a href="https://github.com/fgovoni/brewcalc" target="_blank" rel="noopener">Código no GitHub</a></p>
             </div>
 
         </div>

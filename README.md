@@ -14,12 +14,12 @@ Uma calculadora interativa e aplicativo de avaliação para receitas de café co
 - **Receitas Customizadas**: Crie, edite e salve suas próprias receitas e passos de extração. Ficam no aparelho e, se você entrar com Google, também no seu Drive.
 - **Assistente de Extração (Timer)**: Acompanhamento passo a passo de cada despejo, com contagem regressiva de 3 segundos antes da largada, beep e vibração a cada etapa e tela mantida acesa durante todo o preparo.
 - **Não ficou bom? Diagnóstico do sabor**: depois de calcular, conte como a xícara saiu (azeda, amarga, aguada, forte demais, adstringente, sem graça) e como escoou em relação ao tempo previsto. O app diz o que provavelmente aconteceu e sugere **um ajuste por vez**, com o número na mão — "de 18 para 16 cliques", "de 93 para 95°C", "proporção de 1:16.7 para 1:15.7" — e um botão que aplica e refaz a receita. No 4:6 do Kasuya ele usa os próprios controles do método (balanço e força).
-- **Conversor de moedores**: os cliques do app são do Timemore C2; quem usa Timemore C3, Comandante C40 MK4, 1Zpresso JX ou K-Ultra, KINGrinder K6 ou Hario Skerton escolhe o seu e vê a regulagem equivalente — do jeito que se lê no moedor (ex.: `2.1.0` no JX) — embaixo dos cliques, no resumo da receita e nos ajustes do diagnóstico. A conversão passa pelo tamanho da partícula em mícrons, com os dados dos gráficos de moagem do [Honest Coffee Guide](https://honestcoffeeguide.com/coffee-grind-size-chart/), e é aproximada: um ponto de partida para ajustar no paladar.
+- **Conversor de moedores**: as receitas contam cliques no Timemore C2; quem usa Timemore C3, Comandante C40 MK4, 1Zpresso JX ou K-Ultra, KINGrinder K6 ou Hario Skerton escolhe o seu em **Seu moedor** (o app não presume nenhum) e vê a regulagem equivalente — do jeito que se lê no moedor (ex.: `2.1.0` no JX) — embaixo dos cliques, no resumo da receita e nos ajustes do diagnóstico. A conversão passa pelo tamanho da partícula em mícrons, com os dados dos gráficos de moagem do [Honest Coffee Guide](https://honestcoffeeguide.com/coffee-grind-size-chart/), e é aproximada: um ponto de partida para ajustar no paladar.
 - **Modo foco**: o timer em tela cheia com o passo atual em letra grande (quanto despejar e o alvo na balança), a contagem até o próximo passo e o que vem depois — legível de longe, com a chaleira na mão.
 - **Avaliação Sensorial**: Registre notas de prova (Aroma, Doçura, Acidez, Amargor, Sabor, Corpo, Retrogosto) gerando um gráfico de radar interativo, junto de temperatura, moagem e cliques do moedor.
 - **Exportação para Stories**: Gere e baixe imagens otimizadas para Instagram Stories (1080x1920) com os detalhes do preparo, do café e o gráfico de avaliação.
 - **Interface**: Design responsivo, minimalista e com alternância entre Tema Claro e Escuro.
-- **Aba Sobre**: mostra a versão publicada e o que mudou em cada uma, para dar para conferir no celular se o app que abriu é mesmo o último. A versão é a mesma do `CACHE` do service worker, e os testes reprovam se os dois se separarem.
+- **Aba Sobre**: mostra a versão aberta e confere, com internet, se há uma mais nova no ar — para saber no celular se o app que abriu é o último. O que mudou em cada versão fica nas [releases do GitHub](https://github.com/fgovoni/brewcalc/releases). A versão é a mesma do `CACHE` do service worker, e os testes reprovam se os dois se separarem.
 - **Sincronia com o Google Drive**: entrando com Google, as receitas customizadas e os últimos valores da tela vão para um `BrewCalc.json` no seu Meu Drive, e outro aparelho com a mesma conta recebe as mesmas receitas. O aparelho continua guardando a sua cópia, então sem rede o app abre igual e envia o que mudou quando a rede volta.
 - **Funciona offline**: instalável na tela inicial do celular e abre sem rede — pensado para o uso real, com o aparelho ao lado da balança na cozinha.
 
@@ -51,7 +51,7 @@ Nenhuma biblioteca, CDN ou fonte remota — e **nenhuma etapa de build**: os mó
 | `js/receitas-custom.js` | Construtor, validação e persistência das receitas do usuário. |
 | `js/avaliacao.js` | Os sete atributos de prova e seus sliders. |
 | `js/tema.js` | Tema claro/escuro. |
-| `js/versao.js` | A versão publicada e a lista de novidades, só dados. O `CACHE` do `sw.js` usa o mesmo número. |
+| `js/versao.js` | A versão publicada e a data. O `CACHE` do `sw.js` usa o mesmo número; o histórico fica nas releases do GitHub. |
 | `js/sincronia.js` | Regras da sincronia com o Drive: quem mudou, como juntar sem perder receita, leitura do arquivo e do retorno do login. Puro. |
 | `js/drive.js` | Login com Google, chamadas à API do Drive e a barra de status. |
 | `js/qr.js` | Gerador de QR vendorizado. Tratar como dependência: trocar o bloco inteiro. |
@@ -86,7 +86,7 @@ O ID é público; não há chave secreta. O app pede só o escopo `drive.file`, 
 
 ## 🧪 Testes
 
-`tests.html` roda no navegador, sem build nem dependências — sirva a pasta e abra o arquivo. São 1609 testes em duas camadas:
+`tests.html` roda no navegador, sem build nem dependências — sirva a pasta e abra o arquivo. São 1613 testes em duas camadas:
 
 - **Lógica pura**, importada direto dos módulos: a soma dos despejos fechando no alvo em todas as receitas e volumes (também com bypass, quando a câmara da AeroPress não comporta a água), o arredondamento da proporção, a escala das doses, a ida e volta do link de compartilhamento a rejeição de payloads de importação malformados, as regras da sincronia com o Drive, a onda do bipe do timer (cabeçalho, duração, volume e frequência dos três tons), a direção e os limites de cada ajuste do diagnóstico do sabor, a faixa de cada moedor e a conversão conferidas contra a tabela de métodos da fonte, a presença de todo módulo na lista offline do service worker e a amarra entre a versão do app e o `CACHE` do service worker.
 - **Tela**, contra o `index.html` real num iframe: que todo `data-acao` declarado no HTML resolve para uma função (e o inverso, que não há ação órfã no mapa), que um clique de verdade atravessa a delegação e chega ao efeito esperado, a regressão da dose original do autor ao trocar de aparelho, o diagnóstico aplicando o ajuste e refazendo a receita, o modo foco acompanhando o timer e a sincronia de ponta a ponta contra um Drive de mentira.
