@@ -25,6 +25,7 @@ import {
     initTimerForSteps, toggleTimer, resetTimer, ensureAudioReady, clearRecipe, abrirFoco, fecharFoco,
 } from './timer.js';
 import { SINTOMAS, ESCOAMENTOS, SEM_ESCOAMENTO, diagnosticar } from './diagnostico.js';
+import { MOEDORES, REFERENCIA, FONTE as FONTE_MOEDORES, converterDoC2, textoConversao } from './moedores.js';
 import {
     registrarRedesenho, customRecipes, loadCustomRecipes, openRecipeBuilder,
     closeRecipeBuilder, addCustomStepRow, onCustomClicksInput, cancelCustomRecipeBuilder,
@@ -65,7 +66,43 @@ function adjustTemp(amount) {
 
 function onClicksInput() {
     document.getElementById('grind-derived').textContent = `(${clicksToGrindLevel(document.getElementById('clicks-input').value)})`;
+    atualizarConversao();
     saveSettings();
+}
+
+// ---------- Conversor de moedores ----------
+// Os cliques do app são do Timemore C2; quem usa outro moedor escolhe qual, e a
+// equivalência aparece embaixo dos cliques, no resumo da receita e no diagnóstico.
+function popularMoedores() {
+    const select = document.getElementById('moedor-alvo');
+    const opcoes = [`<option value="">Não, uso o ${MOEDORES[REFERENCIA].nome}</option>`];
+    Object.entries(MOEDORES).forEach(([id, m]) => {
+        if (id !== REFERENCIA) opcoes.push(`<option value="${id}">${m.nome}</option>`);
+    });
+    select.innerHTML = opcoes.join('');
+}
+
+function moedorAlvo() {
+    const v = document.getElementById('moedor-alvo').value;
+    return MOEDORES[v] ? v : '';
+}
+
+function atualizarConversao() {
+    const el = document.getElementById('moedor-equivalente');
+    const alvo = moedorAlvo();
+    el.classList.toggle('hidden', !alvo);
+    if (!alvo) { el.textContent = ''; return; }
+    const cliques = document.getElementById('clicks-input').value;
+    el.innerHTML = `${escapeHtml(textoConversao(cliques, alvo))}. Aproximado: comece por aí e ajuste no paladar. ` +
+        `<a href="${FONTE_MOEDORES}" target="_blank" rel="noopener">Fonte</a>`;
+}
+
+// Regulagem curta para frases já longas: "21 cliques no Comandante C40 MK4"
+function regulagemNoAlvo(cliquesC2) {
+    const alvo = moedorAlvo();
+    if (!alvo) return '';
+    const r = converterDoC2(cliquesC2, alvo);
+    return r ? `${r.regulagem} no ${MOEDORES[alvo].nome}` : '';
 }
 
 
@@ -196,7 +233,8 @@ function saveSettings() {
             camara: document.getElementById('camara-input').value,
             posicao: document.getElementById('posicao').value,
             posicaoTocada: posicaoFoiTocada(),
-            ratioTouched: razaoFoiTocada()
+            ratioTouched: razaoFoiTocada(),
+            moedor: moedorAlvo()
         }));
     } catch (e) { /* localStorage indisponível (ex: modo privado) — ignora silenciosamente */ }
     avisarMudancaLocal();
@@ -218,6 +256,7 @@ function loadSettings() {
         if (saved.strength) document.getElementById('strength-slider').value = saved.strength;
         if (saved.camara) document.getElementById('camara-input').value = saved.camara;
         if (saved.posicao) document.getElementById('posicao').value = saved.posicao;
+        document.getElementById('moedor-alvo').value = MOEDORES[saved.moedor] ? saved.moedor : '';
         marcarPosicaoTocada(saved.posicaoTocada);
         marcarRazaoTocada(saved.ratioTouched);
     } catch (e) {
@@ -401,6 +440,7 @@ function update(source) {
     // tela: o app mostrava palpite e medição com a mesma cara
     const estimado = recipe.clicksEstimated ? ' estimado' : '';
     document.getElementById('grind-derived').textContent = `(${clicksToGrindLevel(clicksInput.value)}${estimado})`;
+    atualizarConversao();
 
     const activeRatio = getActiveRatio(recipe);
 
@@ -477,7 +517,7 @@ function generateRecipe() {
     summaryEl.style.borderLeftColor = '#6b7280';
     summaryEl.innerHTML = `
         <div class="step-time">⚙️</div>
-        <div class="step-desc">${activeClicks} cliques <b>(${activeGrindLevel})</b> · ${activeTemp}°C</div>
+        <div class="step-desc">${activeClicks} cliques <b>(${activeGrindLevel})</b> · ${activeTemp}°C${regulagemNoAlvo(activeClicks) ? `<br><small>≈ ${regulagemNoAlvo(activeClicks)}</small>` : ''}</div>
     `;
     stepsContainer.appendChild(summaryEl);
 
@@ -570,11 +610,19 @@ function renderDiagnostico() {
     const r = diagnosticar(diag.sintoma, diag.escoamento || 'no_tempo', atual, kasuya);
     diag.ajustes = r.ajustes;
 
+    const noOutro = a => {
+        if (a.campo !== 'cliques' || !moedorAlvo()) return '';
+        const de = converterDoC2(a.de, moedorAlvo());
+        const para = converterDoC2(a.para, moedorAlvo());
+        // Moedor de passo largo (Skerton) pode não ter diferença nenhuma: melhor dizer
+        if (de.regulagem === para.regulagem) return `<small>no ${MOEDORES[moedorAlvo()].nome}, a mudança é menor que um passo dele</small>`;
+        return `<small>no ${MOEDORES[moedorAlvo()].nome}: de ${de.regulagem} para ${para.regulagem}</small>`;
+    };
     const ajustes = r.ajustes.map((a, i) => `
         <div class="diag-ajuste${i === 0 ? ' recomendado' : ''}">
             <div>
                 <span class="diag-tag">${i === 0 ? 'Mude isto' : 'Se não resolver'}</span>
-                <b>${a.texto}</b>
+                <b>${a.texto}</b>${noOutro(a)}
                 <small>${a.motivo}</small>
             </div>
             <button type="button" class="copy-btn" data-acao="diagAplicar" data-indice="${i}">Aplicar</button>
@@ -879,6 +927,7 @@ const ACOES = {
     cliquesMenos: () => adjustClicks(-1),
     cliquesMais: () => adjustClicks(1),
     cliquesManual: () => onClicksInput(),
+    moedor: () => { atualizarConversao(); saveSettings(); },
 
     // Proporção, água e café
     razaoMenos: () => adjustRatio(-0.5),
@@ -990,6 +1039,7 @@ registrarRedesenho((deviceKey, recipeKey) => {
 });
 
 syncThemeToggleIcon();
+popularMoedores();
 renderSobre();
 buildRatingSliders();
 loadCustomRecipes();

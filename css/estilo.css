@@ -535,3 +535,10 @@ html[data-theme="light"] .foco-overlay { background: var(--card); }
 .foco-proximo { font-size: 14px; color: var(--muted-light); line-height: 1.4; }
 .foco-proximo span { color: var(--muted); }
 .foco-controles button { margin-bottom: 0; }
+
+/* Conversor de moedores: logo abaixo de temperatura e cliques */
+.conversor { margin: -4px 0 16px; }
+.conversor select { margin-bottom: 6px; }
+.conversor-texto { font-size: 12px; color: var(--muted-light); line-height: 1.45; margin: 0; }
+.conversor-texto a { color: var(--blue-light); }
+.step-desc small { color: var(--muted); }

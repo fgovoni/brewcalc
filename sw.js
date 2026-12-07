@@ -26,6 +26,7 @@ const ARQUIVOS = [
     './js/compartilhar.js',
     './js/timer.js',
     './js/diagnostico.js',
+    './js/moedores.js',
     './js/receitas-custom.js',
     './js/estado.js',
     './js/avaliacao.js',

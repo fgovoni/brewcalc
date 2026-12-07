@@ -102,10 +102,16 @@
                         <span id="grind-derived" class="clicks-ref">(Média-Fina)</span>
                         <details class="clicks-info">
                             <summary aria-label="Sobre a referência de cliques">i</summary>
-                            <div class="popover">Referência calibrada para o moedor <b>Timemore C2</b> — outros moedores variam. A moagem entre parênteses é calculada a partir do número de cliques; ajuste livremente.</div>
+                            <div class="popover">Referência calibrada para o moedor <b>Timemore C2</b>. Usa outro? Escolha logo abaixo e o app converte. A moagem entre parênteses é calculada a partir do número de cliques; ajuste livremente.</div>
                         </details>
                     </div>
                 </div>
+            </div>
+
+            <div class="conversor">
+                <label for="moedor-alvo" class="field-label-inline">Usa outro moedor?</label>
+                <select id="moedor-alvo" aria-label="Converter os cliques do Timemore C2 para outro moedor" data-mudanca="moedor"></select>
+                <p id="moedor-equivalente" class="conversor-texto hidden"></p>
             </div>
 
             <div class="ratio-label-row">

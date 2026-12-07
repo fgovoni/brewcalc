@@ -42,6 +42,7 @@ import { montarConteudo, serializar, montarArquivo, lerArquivo, decidir, mesclar
 import { CLIENT_ID } from './js/drive.js';
 import { wavDoTom } from './js/timer.js';
 import { SINTOMAS, ESCOAMENTOS, LIMITES, diagnosticar } from './js/diagnostico.js';
+import { MOEDORES, micronsEm, formatarRegulagem, converterDoC2, textoConversao } from './js/moedores.js';
 
 let ok = 0, fail = 0, grupoAtual = '', falhasDoGrupo = [], testesDoGrupo = 0;
 const saida = document.getElementById('saida');
@@ -1608,6 +1609,119 @@ async function rodar(A) {
             t('mudar a receita fecha o foco', overlay.classList.contains('hidden'));
             t('e zera os dois botões', focoBtn.textContent === 'Iniciar' && painelBtn.textContent === 'Iniciar');
         } finally {
+            aparelho.value = antes.device; mudar(aparelho);
+            receita.value = antes.recipe; mudar(receita);
+        }
+    }
+
+    // ---------- Conversor de moedores ----------
+    grupo('Moedores: a faixa de cada um bate com a fonte');
+    {
+        // Faixa declarada em cada página do Honest Coffee Guide, em µm
+        const faixa = {
+            c2: [0, 950], c3: [0, 950], comandante: [0, 1090], jx: [0, 1080],
+            kultra: [0, 760], k6: [0, 1350], skerton: [350, 1400],
+        };
+        t('todo moedor tem faixa conferida', Object.keys(MOEDORES).every(id => faixa[id]),
+          Object.keys(MOEDORES).filter(id => !faixa[id]).join(', '));
+        for (const [id, m] of Object.entries(MOEDORES)) {
+            const [lo, hi] = faixa[id];
+            t(`${m.nome}: começa em ${lo} µm`, Math.abs(micronsEm(id, m.min) - lo) < 0.01, String(micronsEm(id, m.min)));
+            t(`${m.nome}: termina em ${hi} µm`, Math.abs(micronsEm(id, m.max) - hi) < 0.01, String(micronsEm(id, m.max)));
+            t(`${m.nome}: tem fonte`, /^https:\/\/honestcoffeeguide\.com\//.test(m.fonte));
+            let cresce = true;
+            for (let c = m.min + 1; c <= m.max; c++) if (micronsEm(id, c) <= micronsEm(id, c - 1)) cresce = false;
+            t(`${m.nome}: mais cliques, mais grosso`, cresce);
+        }
+    }
+
+    // A conversão é C2 → µm → outro moedor. A prova independente é a tabela de métodos
+    // de cada página da fonte: o V60 vai de 13 a 22 cliques no C2, e as pontas
+    // convertidas têm de cair nas pontas que a fonte dá para os outros (um passo de folga,
+    // porque a fonte arredonda cada tabela por conta própria).
+    grupo('Moedores: a faixa do V60 convertida bate com a tabela da fonte');
+    {
+        const v60 = {
+            c3: [11, 18], comandante: [15, 25],
+            jx: [1 * 30 + 5 * 3 + 0, 2 * 30 + 5 * 3 + 2],      // 1.5.0 – 2.5.2
+            kultra: [0 * 100 + 5 * 10 + 3, 0 * 100 + 9 * 10 + 2], // 0.5.3 – 0.9.2
+            k6: [48, 60 + 22],                                    // 0.48 – 1.22
+            skerton: [2, 3],
+        };
+        for (const [id, [ini, fim]] of Object.entries(v60)) {
+            const a = converterDoC2(13, id), b = converterDoC2(22, id);
+            t(`${MOEDORES[id].nome}: 13 cliques do C2 ≈ início do V60`, Math.abs(a.cliques - ini) <= 1, `${a.regulagem} vs ${formatarRegulagem(id, ini)}`);
+            t(`${MOEDORES[id].nome}: 22 cliques do C2 ≈ fim do V60`, Math.abs(b.cliques - fim) <= 1, `${b.regulagem} vs ${formatarRegulagem(id, fim)}`);
+        }
+    }
+
+    grupo('Moedores: a regulagem sai como se lê no moedor');
+    {
+        t('JX em volta.número.marca', formatarRegulagem('jx', 77) === '2.5.2', formatarRegulagem('jx', 77));
+        t('K-Ultra em volta.número.marca', formatarRegulagem('kultra', 92) === '0.9.2', formatarRegulagem('kultra', 92));
+        t('K6 em volta.clique com dois dígitos', formatarRegulagem('k6', 65) === '1.05', formatarRegulagem('k6', 65));
+        t('cliques no plural', formatarRegulagem('comandante', 21) === '21 cliques');
+        t('um clique no singular', formatarRegulagem('comandante', 1) === '1 clique');
+        t('Skerton em entalhe', formatarRegulagem('skerton', 3) === 'entalhe 3');
+        t('C2 para C2 é o mesmo clique', converterDoC2(18, 'c2').cliques === 18);
+        t('fino demais para o Skerton avisa', converterDoC2(4, 'skerton').fora === 'fino'
+          && converterDoC2(4, 'skerton').cliques === 1);
+        t('grosso demais para o K-Ultra avisa', converterDoC2(30, 'kultra').fora === 'grosso'
+          && converterDoC2(30, 'kultra').cliques === 100);
+        t('dentro da faixa não avisa', converterDoC2(18, 'comandante').fora === null);
+        t('o aviso chega na frase', /Mais fino do que o Hario/.test(textoConversao(4, 'skerton')), textoConversao(4, 'skerton'));
+        t('moedor desconhecido devolve null', converterDoC2(18, 'moedor-x') === null);
+        t('cliques inválidos devolvem null', converterDoC2('abc', 'c3') === null);
+        t('a frase traz regulagem, moedor e µm',
+          textoConversao(18, 'comandante') === '≈ 21 cliques no Comandante C40 MK4 (~570 µm)',
+          textoConversao(18, 'comandante'));
+    }
+
+    grupo('Conversor na tela');
+    {
+        const d = document.getElementById('app').contentDocument;
+        const w = document.getElementById('app').contentWindow;
+        const clicar = sel => d.querySelector(sel).dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
+        const mudar = el => el.dispatchEvent(new w.Event('change', { bubbles: true }));
+        const sel = d.getElementById('moedor-alvo');
+        const txt = d.getElementById('moedor-equivalente');
+        const aparelho = d.getElementById('device');
+        const receita = d.getElementById('recipe');
+        const cliques = d.getElementById('clicks-input');
+        const antes = { device: aparelho.value, recipe: receita.value, moedor: sel.value };
+        try {
+            t('uma opção por moedor, mais a do C2', sel.options.length === Object.keys(MOEDORES).length,
+              `${sel.options.length}`);
+            sel.value = ''; mudar(sel);
+            t('sem moedor escolhido, não mostra conversão', txt.classList.contains('hidden'));
+
+            aparelho.value = 'v60'; mudar(aparelho);
+            receita.value = 'hoffmann'; mudar(receita);
+            sel.value = 'comandante'; mudar(sel);
+            t('escolher mostra a equivalência', !txt.classList.contains('hidden') && txt.textContent.includes('Comandante'),
+              txt.textContent);
+            t('a escolha fica gravada', JSON.parse(w.localStorage.getItem('brewcalc-settings')).moedor === 'comandante');
+
+            const antesTxt = txt.textContent;
+            clicar('[data-acao="cliquesMais"]');
+            t('mexer nos cliques atualiza a conversão', txt.textContent !== antesTxt, txt.textContent);
+
+            receita.value = 'kasuya'; mudar(receita);
+            t('trocar a receita atualiza a conversão',
+              txt.textContent.includes(textoConversao(cliques.value, 'comandante')), txt.textContent);
+
+            clicar('[data-acao="calcularReceita"]');
+            t('o resumo da receita traz a regulagem no outro moedor',
+              d.querySelector('#steps .step-desc').textContent.includes('no Comandante C40 MK4'),
+              d.querySelector('#steps .step-desc').textContent);
+
+            clicar('[data-acao="diagSintoma"][data-valor="amargo"]');
+            clicar('[data-acao="diagEscoamento"][data-valor="lento"]');
+            t('o ajuste de cliques do diagnóstico vem convertido',
+              /no Comandante C40 MK4: de \d+ cliques para \d+ cliques/.test(d.getElementById('diag-resultado').textContent),
+              d.getElementById('diag-resultado').textContent.replace(/\s+/g, ' ').slice(0, 200));
+        } finally {
+            sel.value = antes.moedor; mudar(sel);
             aparelho.value = antes.device; mudar(aparelho);
             receita.value = antes.recipe; mudar(receita);
         }

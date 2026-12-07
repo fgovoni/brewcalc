@@ -17,7 +17,8 @@ const MUDANCAS = [
         data: '2026-12-07',
         itens: [
             'Não ficou bom? Depois de calcular, conte como a xícara saiu (azeda, amarga, aguada…) e como escoou: o app explica o que aconteceu e sugere um ajuste por vez, em cliques, graus ou proporção, com um botão que já aplica e refaz a receita. No 4:6 ele usa o balanço e a força do próprio método.',
-            'Modo foco no timer: tela cheia com o passo atual em letra grande (quanto despejar e o alvo na balança), quanto falta para o próximo e qual é ele.'
+            'Modo foco no timer: tela cheia com o passo atual em letra grande (quanto despejar e o alvo na balança), quanto falta para o próximo e qual é ele.',
+            'Usa outro moedor? Escolha entre Timemore C3, Comandante C40, 1Zpresso JX e K-Ultra, KINGrinder K6 e Hario Skerton, e os cliques do C2 aparecem convertidos na calculadora, na receita e no diagnóstico.'
         ]
     },
     {
