@@ -41,6 +41,7 @@ import { toBase64Url, buildRecipeShareUrl, decodeRecipeFromParam, generateRecipe
 import { montarConteudo, serializar, montarArquivo, lerArquivo, decidir, mesclar, lerRetornoLogin } from './js/sincronia.js';
 import { CLIENT_ID } from './js/drive.js';
 import { wavDoTom } from './js/timer.js';
+import { SINTOMAS, ESCOAMENTOS, LIMITES, diagnosticar } from './js/diagnostico.js';
 
 let ok = 0, fail = 0, grupoAtual = '', falhasDoGrupo = [], testesDoGrupo = 0;
 const saida = document.getElementById('saida');
@@ -520,8 +521,10 @@ async function rodar(A) {
         // ou pior, sinal de que alguém renomeou o atributo e esqueceu do mapa.
         const usados = new Set(Array.from(controles).flatMap(acoesDe));
         Object.keys(w.BrewCalc.ACOES).forEach(nome => {
-            // avaliacaoNota e removerPasso vivem em elementos criados em runtime
-            if (nome === 'avaliacaoNota' || nome === 'removerPasso') return;
+            // Estes vivem em elementos criados em runtime: os sliders de avaliação, a
+            // linha de passo customizado e os chips e botões do diagnóstico
+            const emRuntime = ['avaliacaoNota', 'removerPasso', 'diagSintoma', 'diagEscoamento', 'diagAplicar'];
+            if (emRuntime.includes(nome)) return;
             t(`ação "${nome}" é usada por algum controle`, usados.has(nome));
         });
         t('sobrou onclick inline no HTML', !/\son(click|input|change)=/.test(d.documentElement.outerHTML));
@@ -1403,6 +1406,229 @@ async function rodar(A) {
         } finally {
             clicar('abaCalculadora');
         }
+    }
+
+    // ---------- Diagnóstico do sabor ----------
+    grupo('Diagnóstico: cada sintoma aponta para o lado certo');
+    {
+        const atual = { cliques: 18, temp: 93, razao: 16.7 };
+        const k = { balanco: 3, forca: 3 };
+        const todos = [];
+        for (const s of Object.keys(SINTOMAS))
+            for (const e of Object.keys(ESCOAMENTOS))
+                for (const kas of [null, k]) todos.push([s, e, kas, diagnosticar(s, e, atual, kas)]);
+
+        todos.forEach(([s, e, kas, r]) => {
+            const id = `${s}/${e}${kas ? '/4:6' : ''}`;
+            t(`${id}: explica a causa`, r && typeof r.causa === 'string' && r.causa.length > 20);
+            t(`${id}: sugere ao menos um ajuste`, r && r.ajustes.length > 0);
+            r.ajustes.forEach(a => {
+                const [min, max] = LIMITES[a.campo];
+                t(`${id}: ${a.campo} fica dentro dos limites`, a.para >= min && a.para <= max, `${a.de} → ${a.para}`);
+                t(`${id}: ${a.campo} muda de verdade`, a.para !== a.de);
+                t(`${id}: ${a.campo} parte do que está na tela`,
+                  a.de === (atual[a.campo] ?? k[a.campo]), `${a.de}`);
+                t(`${id}: ${a.campo} tem texto e motivo`, a.texto.length > 0 && a.motivo.length > 0);
+            });
+            if (!kas) t(`${id}: fora do 4:6 não mexe em balanço nem força`,
+                r.ajustes.every(a => a.campo !== 'balanco' && a.campo !== 'forca'));
+        });
+
+        // A direção é o que importa: cliques a mais no C2 é moagem mais grossa
+        const dir = (s, e, campo, kas = null) => {
+            const a = diagnosticar(s, e, atual, kas).ajustes.find(x => x.campo === campo);
+            return a ? Math.sign(a.para - a.de) : 0;
+        };
+        t('azedo e rápido: moer mais fino', dir('azedo', 'rapido', 'cliques') === -1);
+        t('azedo: água mais quente', dir('azedo', 'no_tempo', 'temp') === 1);
+        t('amargo e lento: moer mais grosso', dir('amargo', 'lento', 'cliques') === 1);
+        t('amargo: água mais fria', dir('amargo', 'no_tempo', 'temp') === -1);
+        t('aguado: mais café (proporção menor)', dir('aguado', 'no_tempo', 'razao') === -1);
+        t('forte demais: menos café (proporção maior)', dir('forte', 'no_tempo', 'razao') === 1);
+        t('4:6 azedo: balanço para o lado doce', dir('azedo', 'no_tempo', 'balanco', k) === -1);
+        t('4:6 azedo: o balanço é o primeiro ajuste',
+          diagnosticar('azedo', 'no_tempo', atual, k).ajustes[0].campo === 'balanco');
+        t('4:6 aguado: mais despejos de força', dir('aguado', 'no_tempo', 'forca', k) === 1);
+        t('4:6 sem graça: balanço para o lado ácido', dir('sem_graca', 'no_tempo', 'balanco', k) === 1);
+
+        const r = diagnosticar('aguado', 'no_tempo', atual, null).ajustes.find(a => a.campo === 'razao');
+        t('a proporção sai com uma casa, sem resto de ponto flutuante', r.para === 15.7, String(r.para));
+    }
+
+    grupo('Diagnóstico: limites e entradas estranhas');
+    {
+        const noLimite = diagnosticar('azedo', 'rapido', { cliques: 5, temp: 100, razao: 16 }, null);
+        t('sem para onde ir, a sugestão some em vez de repetir o número',
+          noLimite.ajustes.every(a => a.para !== a.de) && !noLimite.ajustes.some(a => a.campo === 'cliques'),
+          JSON.stringify(noLimite.ajustes));
+        const perto = diagnosticar('azedo', 'rapido', { cliques: 6, temp: 93, razao: 16 }, null);
+        const c = perto.ajustes.find(a => a.campo === 'cliques');
+        t('perto do limite, para no limite', c && c.para === 5, c && String(c.para));
+        t('sintoma desconhecido devolve null', diagnosticar('salgado', 'no_tempo', { cliques: 18 }, null) === null);
+        const semEsc = diagnosticar('amargo', undefined, { cliques: 18, temp: 93, razao: 16 }, null);
+        t('sem escoamento (prensa) vale como no tempo', semEsc && semEsc.ajustes.length > 0);
+        const vazio = diagnosticar('amargo', 'lento', {}, null);
+        t('campo vazio na tela não vira NaN na sugestão',
+          vazio.ajustes.every(a => isFinite(a.de) && isFinite(a.para)), JSON.stringify(vazio.ajustes));
+    }
+
+    grupo('Diagnóstico na tela: marcar, ver e aplicar');
+    {
+        const d = document.getElementById('app').contentDocument;
+        const w = document.getElementById('app').contentWindow;
+        const clicar = sel => d.querySelector(sel).dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
+        const mudar = el => el.dispatchEvent(new w.Event('change', { bubbles: true }));
+        const aparelho = d.getElementById('device');
+        const receita = d.getElementById('recipe');
+        const cliques = d.getElementById('clicks-input');
+        const antes = { device: aparelho.value, recipe: receita.value, clicks: cliques.value };
+        try {
+            aparelho.value = 'v60'; mudar(aparelho);
+            receita.value = 'hoffmann'; mudar(receita);
+            cliques.value = '18';
+            cliques.dispatchEvent(new w.Event('input', { bubbles: true }));
+            clicar('[data-acao="calcularReceita"]');
+
+            const chips = d.querySelectorAll('#diag-sintomas .chip');
+            t('mostra um chip por sintoma', chips.length === Object.keys(SINTOMAS).length, `${chips.length}`);
+            t('o resultado começa escondido', d.getElementById('diag-resultado').classList.contains('hidden'));
+            t('o previsto é o fim da receita', d.getElementById('diag-previsto').textContent === '3:30',
+              d.getElementById('diag-previsto').textContent);
+
+            clicar('[data-acao="diagSintoma"][data-valor="azedo"]');
+            t('marcar o sintoma pergunta do escoamento',
+              !d.getElementById('diag-escoamento-bloco').classList.contains('hidden'));
+            t('o chip fica marcado',
+              d.querySelector('[data-valor="azedo"]').getAttribute('aria-pressed') === 'true');
+
+            clicar('[data-acao="diagEscoamento"][data-valor="rapido"]');
+            const res = d.getElementById('diag-resultado');
+            t('com os dois, aparece o diagnóstico', !res.classList.contains('hidden'));
+            t('o primeiro ajuste é moer mais fino, em cliques',
+              /de 18 para 16 cliques/.test(res.querySelector('.diag-ajuste.recomendado').textContent),
+              res.querySelector('.diag-ajuste.recomendado').textContent.trim().slice(0, 80));
+
+            clicar('[data-acao="diagAplicar"][data-indice="0"]');
+            t('aplicar muda os cliques', cliques.value === '16', cliques.value);
+            t('a receita continua calculada na tela',
+              !d.getElementById('recipe-container').classList.contains('hidden'));
+            t('o resumo da receita já mostra os cliques novos',
+              d.querySelector('#steps .step-desc').textContent.startsWith('16 cliques'),
+              d.querySelector('#steps .step-desc').textContent);
+            t('confirma o que foi aplicado', /Aplicado/.test(res.textContent), res.textContent.slice(0, 60));
+            t('os chips voltam desmarcados para a próxima prova',
+              !d.querySelector('#diag-sintomas .chip.ativo'));
+
+            // Proporção: "mais café na mesma água" — a água fica, o café sobe
+            const agua = d.getElementById('water').value;
+            const cafe = parseFloat(d.getElementById('coffee').value);
+            clicar('[data-acao="diagSintoma"][data-valor="aguado"]');
+            clicar('[data-acao="diagEscoamento"][data-valor="no_tempo"]');
+            clicar('[data-acao="diagAplicar"][data-indice="0"]');
+            t('aguado: a água fica', d.getElementById('water').value === agua, d.getElementById('water').value);
+            t('aguado: o café sobe', parseFloat(d.getElementById('coffee').value) > cafe,
+              `${cafe} → ${d.getElementById('coffee').value}`);
+            t('aguado: a proporção desce 1', d.getElementById('ratio-input').value === '15.7',
+              d.getElementById('ratio-input').value);
+
+            // Prensa não escoa: pula a pergunta e responde direto
+            aparelho.value = 'frenchpress'; mudar(aparelho);
+            clicar('[data-acao="calcularReceita"]');
+            clicar('[data-acao="diagSintoma"][data-valor="amargo"]');
+            t('na prensa não pergunta do escoamento',
+              d.getElementById('diag-escoamento-bloco').classList.contains('hidden'));
+            t('e já mostra o diagnóstico', !d.getElementById('diag-resultado').classList.contains('hidden'));
+
+            aparelho.value = 'v60'; mudar(aparelho);
+            t('mudar algo na calculadora esconde o diagnóstico junto da receita',
+              d.getElementById('recipe-container').classList.contains('hidden'));
+        } finally {
+            clicar('[data-acao="razaoOficial"]');
+            aparelho.value = antes.device; mudar(aparelho);
+            receita.value = antes.recipe; mudar(receita);
+            cliques.value = antes.clicks;
+            cliques.dispatchEvent(new w.Event('input', { bubbles: true }));
+        }
+    }
+
+    // ---------- Modo foco ----------
+    grupo('Modo foco: abre, acompanha o timer e fecha');
+    {
+        const d = document.getElementById('app').contentDocument;
+        const w = document.getElementById('app').contentWindow;
+        const clicar = sel => d.querySelector(sel).dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
+        const mudar = el => el.dispatchEvent(new w.Event('change', { bubbles: true }));
+        const overlay = d.getElementById('foco-overlay');
+        const aparelho = d.getElementById('device');
+        const receita = d.getElementById('recipe');
+        const antes = { device: aparelho.value, recipe: receita.value };
+        try {
+            aparelho.value = 'v60'; mudar(aparelho);
+            receita.value = 'hoffmann'; mudar(receita);
+            clicar('[data-acao="calcularReceita"]');
+            t('começa fechado', overlay.classList.contains('hidden'));
+
+            clicar('[data-acao="abrirFoco"]');
+            t('o botão abre', !overlay.classList.contains('hidden'));
+            const primeiro = d.querySelector('#steps .step-timed .step-desc').textContent;
+            const gramas = d.getElementById('foco-principal').textContent;
+            t('mostra o despejo do primeiro passo em letra grande',
+              /^\d+g$/.test(gramas) && primeiro.includes(`despeje ${gramas}`), `${gramas} :: ${primeiro}`);
+            t('com o nome do passo', d.getElementById('foco-titulo').textContent === 'Bloom',
+              d.getElementById('foco-titulo').textContent);
+            t('e o alvo na balança', /^até \d+g na balança$/.test(d.getElementById('foco-alvo').textContent),
+              d.getElementById('foco-alvo').textContent);
+            t('conta o passo', d.getElementById('foco-etapa').textContent.startsWith('Passo 1 de'),
+              d.getElementById('foco-etapa').textContent);
+            t('antecipa o próximo', d.getElementById('foco-proximo').textContent.includes('0:45'),
+              d.getElementById('foco-proximo').textContent);
+            t('a página atrás não rola', d.body.classList.contains('sem-rolagem'));
+
+            const focoBtn = d.getElementById('foco-start-btn');
+            const painelBtn = d.getElementById('timer-start-btn');
+            focoBtn.dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
+            t('iniciar pelo foco faz a contagem', d.getElementById('foco-relogio').textContent === '3',
+              d.getElementById('foco-relogio').textContent);
+            t('os dois botões travam juntos', focoBtn.disabled && painelBtn.disabled);
+            await esperar(3400);
+            t('depois da contagem os dois mostram Pausar',
+              focoBtn.textContent === 'Pausar' && painelBtn.textContent === 'Pausar',
+              `${focoBtn.textContent} / ${painelBtn.textContent}`);
+            t('o relógio conta para o próximo passo',
+              d.getElementById('foco-relogio-legenda').textContent === 'para o próximo passo',
+              d.getElementById('foco-relogio-legenda').textContent);
+
+            d.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+            t('Esc fecha', overlay.classList.contains('hidden'));
+            t('a página volta a rolar', !d.body.classList.contains('sem-rolagem'));
+            t('fechar não para o preparo', painelBtn.textContent === 'Pausar', painelBtn.textContent);
+
+            clicar('[data-acao="abrirFoco"]');
+            aparelho.value = 'chemex'; mudar(aparelho);
+            t('mudar a receita fecha o foco', overlay.classList.contains('hidden'));
+            t('e zera os dois botões', focoBtn.textContent === 'Iniciar' && painelBtn.textContent === 'Iniciar');
+        } finally {
+            aparelho.value = antes.device; mudar(aparelho);
+            receita.value = antes.recipe; mudar(receita);
+        }
+    }
+
+    // Módulo novo em js/ que não entra no ARQUIVOS do sw.js funciona online e
+    // quebra só offline, que é justamente quando não dá para descobrir o porquê.
+    grupo('Todo módulo do app está na lista offline do service worker');
+    {
+        const sw = await (await fetch('./sw.js')).text();
+        const vistos = new Set();
+        const fila = ['app.js'];
+        while (fila.length) {
+            const nome = fila.shift();
+            if (vistos.has(nome)) continue;
+            vistos.add(nome);
+            const fonte = await (await fetch(`./js/${nome}`)).text();
+            for (const m of fonte.matchAll(/from '\.\/([\w-]+\.js)'/g)) fila.push(m[1]);
+        }
+        t('achei os módulos a partir do app.js', vistos.size >= 10, `${vistos.size}`);
+        vistos.forEach(nome => t(`js/${nome} está no sw.js`, sw.includes(`'./js/${nome}'`)));
     }
 
     grupo('Helpers de tempo e moagem');

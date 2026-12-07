@@ -65,10 +65,12 @@ function renderRecipeSteps(descriptors, coffee, water) {
         const pour = Math.max(0, target - anterior);
         anterior = target;
         const hint = d.hint ? ` ${d.hint}` : '';
+        // label e hint seguem também à parte (já em HTML seguro, como na desc) para
+        // o modo foco do timer montar a tela grande sem reinterpretar a frase pronta
         return {
             time: d.time,
             desc: `<b>${d.label}:</b> despeje <b>${pour}g</b> — alvo <b>${target}g</b> na balança.${hint}`,
-            pour, target
+            pour, target, label: d.label, hint: d.hint || ''
         };
     });
 }

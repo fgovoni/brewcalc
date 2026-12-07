@@ -247,9 +247,21 @@
                     <button type="button" id="timer-start-btn" class="btn-primary btn-secondary" data-acao="alternarTimer">Iniciar</button>
                     <button type="button" class="btn-primary btn-secondary btn-timer-reset" data-acao="zerarTimer">Zerar</button>
                 </div>
+                <button type="button" class="copy-btn foco-btn" data-acao="abrirFoco">⛶ Modo foco: tela cheia, letra grande</button>
             </div>
 
             <div id="steps" aria-live="polite"></div>
+
+            <section id="diagnostico" class="diagnostico" aria-labelledby="diag-titulo">
+                <h3 id="diag-titulo">Não ficou bom? Conte como saiu</h3>
+                <p class="diag-sub">O app sugere o que mudar na próxima xícara, uma coisa por vez.</p>
+                <div id="diag-sintomas" class="chips" role="group" aria-label="Como ficou a xícara"></div>
+                <div id="diag-escoamento-bloco" class="hidden">
+                    <p class="diag-pergunta">E o tempo? O previsto era <b id="diag-previsto">—</b>.</p>
+                    <div id="diag-escoamentos" class="chips" role="group" aria-label="Como o café escoou"></div>
+                </div>
+                <div id="diag-resultado" class="diag-resultado hidden" aria-live="polite"></div>
+            </section>
         </div>
 
         </div>
@@ -379,6 +391,30 @@
                 <button type="button" class="btn-primary btn-secondary" data-acao="ignorarImportacao">Ignorar</button>
                 <button type="button" class="btn-primary" id="import-confirm-btn" data-acao="confirmarImportacao">Importar</button>
             </div>
+        </div>
+    </div>
+
+    <div id="foco-overlay" class="foco-overlay hidden" role="dialog" aria-modal="true" aria-label="Modo foco do preparo">
+        <div class="foco-topo">
+            <span id="foco-etapa" class="foco-etapa"></span>
+            <button type="button" class="copy-btn foco-sair" data-acao="fecharFoco" aria-label="Sair do modo foco">Sair ✕</button>
+        </div>
+        <div class="foco-passo">
+            <div id="foco-titulo" class="foco-titulo"></div>
+            <div id="foco-principal" class="foco-principal"></div>
+            <div id="foco-alvo" class="foco-alvo"></div>
+            <div id="foco-dica" class="foco-dica"></div>
+        </div>
+        <div class="foco-tempo">
+            <div id="foco-relogio" class="foco-relogio">0:00</div>
+            <div id="foco-relogio-legenda" class="foco-legenda"></div>
+            <div class="foco-barra"><div id="foco-progresso" class="foco-progresso"></div></div>
+            <div id="foco-total" class="foco-total"></div>
+        </div>
+        <div id="foco-proximo" class="foco-proximo"></div>
+        <div class="timer-controls foco-controles">
+            <button type="button" id="foco-start-btn" class="btn-primary" data-acao="alternarTimer">Iniciar</button>
+            <button type="button" class="btn-primary btn-timer-reset" data-acao="zerarTimer">Zerar</button>
         </div>
     </div>
 

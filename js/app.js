@@ -21,7 +21,10 @@ import {
     toBase64Url, buildRecipeShareUrl, decodeRecipeFromParam,
     generateRecipeQR, roundRectPath, qrDrawSize, drawQRCodeOnCanvas,
 } from './compartilhar.js';
-import { initTimerForSteps, toggleTimer, resetTimer, ensureAudioReady, clearRecipe } from './timer.js';
+import {
+    initTimerForSteps, toggleTimer, resetTimer, ensureAudioReady, clearRecipe, abrirFoco, fecharFoco,
+} from './timer.js';
+import { SINTOMAS, ESCOAMENTOS, SEM_ESCOAMENTO, diagnosticar } from './diagnostico.js';
 import {
     registrarRedesenho, customRecipes, loadCustomRecipes, openRecipeBuilder,
     closeRecipeBuilder, addCustomStepRow, onCustomClicksInput, cancelCustomRecipeBuilder,
@@ -505,6 +508,131 @@ function generateRecipe() {
     });
 
     initTimerForSteps(steps);
+    iniciarDiagnostico(steps);
+}
+
+// ---------- Diagnóstico do sabor ----------
+// Mora dentro do cartão da receita: some junto com ela quando algo muda, e volta
+// zerado a cada cálculo. A lógica (o que fazer com azedo + rápido) está toda no
+// diagnostico.js; aqui só se lê a tela, desenha e aplica o ajuste escolhido.
+const diag = { sintoma: null, escoamento: null, ajustes: [], aplicado: '' };
+
+function iniciarDiagnostico(steps) {
+    const ultimo = steps.length ? steps[steps.length - 1].time : '—';
+    document.getElementById('diag-previsto').textContent = ultimo;
+    diag.sintoma = null;
+    diag.escoamento = null;
+    diag.ajustes = [];
+    diag.aplicado = '';
+    renderDiagnostico();
+}
+
+function chipHtml(acao, valor, rotulo, detalhe, ativo) {
+    const sub = detalhe ? `<span>${detalhe}</span>` : '';
+    return `<button type="button" class="chip${ativo ? ' ativo' : ''}" data-acao="${acao}" data-valor="${valor}" aria-pressed="${ativo}">${rotulo}${sub}</button>`;
+}
+
+function semEscoamento() {
+    return SEM_ESCOAMENTO.includes(document.getElementById('device').value);
+}
+
+function renderDiagnostico() {
+    document.getElementById('diag-sintomas').innerHTML = Object.entries(SINTOMAS)
+        .map(([k, v]) => chipHtml('diagSintoma', k, v.rotulo, v.detalhe, diag.sintoma === k))
+        .join('');
+    document.getElementById('diag-escoamentos').innerHTML = Object.entries(ESCOAMENTOS)
+        .map(([k, rotulo]) => chipHtml('diagEscoamento', k, rotulo, '', diag.escoamento === k))
+        .join('');
+    document.getElementById('diag-escoamento-bloco')
+        .classList.toggle('hidden', !diag.sintoma || semEscoamento());
+
+    const resultado = document.getElementById('diag-resultado');
+    const pronto = diag.sintoma && (diag.escoamento || semEscoamento());
+    if (!pronto) {
+        diag.ajustes = [];
+        resultado.innerHTML = diag.aplicado ? `<p class="diag-aplicado" role="status">${diag.aplicado}</p>` : '';
+        resultado.classList.toggle('hidden', !diag.aplicado);
+        return;
+    }
+    diag.aplicado = '';
+
+    const recipe = getCurrentRecipe();
+    const atual = {
+        cliques: parseInt(document.getElementById('clicks-input').value),
+        temp: parseInt(document.getElementById('temp-input').value),
+        // A proporção como aparece na tela: 16.7, não 16.666…
+        razao: parseFloat(formatRatio(getActiveRatio(recipe))),
+    };
+    const kasuya = recipe.hasKasuyaControls ? {
+        balanco: parseInt(document.getElementById('balance-slider').value),
+        forca: parseInt(document.getElementById('strength-slider').value),
+    } : null;
+    const r = diagnosticar(diag.sintoma, diag.escoamento || 'no_tempo', atual, kasuya);
+    diag.ajustes = r.ajustes;
+
+    const ajustes = r.ajustes.map((a, i) => `
+        <div class="diag-ajuste${i === 0 ? ' recomendado' : ''}">
+            <div>
+                <span class="diag-tag">${i === 0 ? 'Mude isto' : 'Se não resolver'}</span>
+                <b>${a.texto}</b>
+                <small>${a.motivo}</small>
+            </div>
+            <button type="button" class="copy-btn" data-acao="diagAplicar" data-indice="${i}">Aplicar</button>
+        </div>`).join('');
+    const vazio = r.ajustes.length ? '' :
+        '<p class="diag-dica">Os campos já estão no limite para este ajuste.</p>';
+    const dica = r.dica ? `<p class="diag-dica">💡 ${r.dica}</p>` : '';
+    resultado.innerHTML = `<p class="diag-causa"><b>O que aconteceu:</b> ${r.causa}</p>${ajustes}${vazio}${dica}`;
+    resultado.classList.remove('hidden');
+}
+
+function escolherSintoma(el) {
+    const v = el.dataset.valor;
+    diag.sintoma = diag.sintoma === v ? null : v;
+    diag.aplicado = '';
+    renderDiagnostico();
+}
+
+function escolherEscoamento(el) {
+    const v = el.dataset.valor;
+    diag.escoamento = diag.escoamento === v ? null : v;
+    renderDiagnostico();
+}
+
+// Põe o número sugerido no campo certo, pelo mesmo caminho que um toque no − ou
+// no + percorreria, e recalcula a receita para ele já ver os despejos novos.
+function aplicarAjuste(el) {
+    const a = diag.ajustes[parseInt(el.dataset.indice)];
+    if (!a) return;
+    const $ = id => document.getElementById(id);
+    switch (a.campo) {
+        case 'cliques':
+            $('clicks-input').value = a.para;
+            onClicksInput();
+            break;
+        case 'temp':
+            $('temp-input').value = a.para;
+            saveSettings();
+            break;
+        case 'razao':
+            // "Mais café na mesma água": a água fica, o café acompanha a proporção
+            $('ratio-input').value = formatRatio(a.para);
+            marcarRazaoTocada(true);
+            update('water');
+            break;
+        case 'balanco':
+            $('balance-slider').value = a.para;
+            updateSliders();
+            break;
+        case 'forca':
+            $('strength-slider').value = a.para;
+            updateSliders();
+            break;
+    }
+    generateRecipe();
+    const dose = a.campo === 'razao' ? ` Agora são ${$('coffee').value}g de café para ${$('water').value}ml.` : '';
+    diag.aplicado = `✓ Aplicado — ${a.texto}.${dose} A receita acima já foi refeita: prepare, prove e, se precisar, volte aqui.`;
+    renderDiagnostico();
 }
 
 function copyRecipe() {
@@ -794,6 +922,13 @@ const ACOES = {
     copiarReceita: () => copyRecipe(),
     alternarTimer: () => toggleTimer(),
     zerarTimer: () => resetTimer(),
+    abrirFoco: () => abrirFoco(),
+    fecharFoco: () => fecharFoco(),
+
+    // Diagnóstico do sabor (os chips e os botões nascem em renderDiagnostico)
+    diagSintoma: el => escolherSintoma(el),
+    diagEscoamento: el => escolherEscoamento(el),
+    diagAplicar: el => aplicarAjuste(el),
 
     // Avaliação sensorial
     dataTorra: () => onRoastDateChange(),

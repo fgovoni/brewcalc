@@ -34,6 +34,9 @@ let countdownInterval = null;
 
 let isCountingDown = false;
 
+// Número que a contagem regressiva está mostrando (3, 2, 1); o modo foco lê daqui
+let contagem = 0;
+
 let wakeLock = null;
 
 // Envoltória do bipe, a mesma nos dois caminhos: sobe de quase nada até o pico em
@@ -198,9 +201,127 @@ function initTimerForSteps(steps) {
     resetTimer();
 }
 
+// O botão Iniciar/Pausar existe duas vezes: no painel e no modo foco. Os dois
+// mostram sempre o mesmo estado.
+function botoesIniciar() {
+    return ['timer-start-btn', 'foco-start-btn']
+        .map(id => document.getElementById(id))
+        .filter(Boolean);
+}
+
+function marcarBotoes(texto, desabilitado) {
+    botoesIniciar().forEach(b => {
+        if (texto !== undefined) b.textContent = texto;
+        if (desabilitado !== undefined) b.disabled = desabilitado;
+    });
+}
+
+// Passo em andamento: o último cujo horário já chegou. Antes de iniciar, o primeiro.
+function indicePassoAtual() {
+    let idx = -1;
+    timerSteps.forEach((s, i) => { if (s.seconds <= timerElapsed) idx = i; });
+    return idx;
+}
+
+// ---------- Modo foco ----------
+// Tela cheia com só o que importa com a chaleira na mão: o passo atual em letra
+// grande (quanto despejar e o alvo na balança), quanto falta para o próximo e qual
+// é ele. Lê o mesmo estado do painel e é redesenhado no mesmo tique, então os dois
+// nunca discordam.
+function focoAberto() {
+    const el = document.getElementById('foco-overlay');
+    return !!el && !el.classList.contains('hidden');
+}
+
+function renderFoco() {
+    if (!focoAberto() || timerSteps.length === 0) return;
+    const $ = id => document.getElementById(id);
+    const idx = Math.max(0, indicePassoAtual());
+    const passo = timerSteps[idx];
+    const proximo = timerSteps[idx + 1];
+    const ultimo = timerSteps[timerSteps.length - 1];
+
+    $('foco-etapa').textContent = `Passo ${idx + 1} de ${timerSteps.length}`;
+    if (passo.pour !== undefined) {
+        // label e hint já chegam em HTML seguro (receitas.js escapa o texto do usuário)
+        $('foco-titulo').innerHTML = passo.label;
+        $('foco-principal').textContent = `${passo.pour}g`;
+        $('foco-alvo').textContent = `até ${passo.target}g na balança`;
+        $('foco-dica').innerHTML = passo.hint || '';
+    } else {
+        $('foco-titulo').textContent = 'Agora';
+        $('foco-principal').textContent = '';
+        $('foco-alvo').textContent = '';
+        $('foco-dica').innerHTML = passo.desc;
+    }
+
+    const relogio = $('foco-relogio');
+    const legenda = $('foco-relogio-legenda');
+    const barra = $('foco-progresso');
+    if (isCountingDown) {
+        relogio.textContent = String(contagem);
+        legenda.textContent = 'prepare-se';
+        barra.style.width = '0%';
+    } else if (proximo) {
+        relogio.textContent = formatTime(proximo.seconds - timerElapsed);
+        if (timerInterval) legenda.textContent = 'para o próximo passo';
+        else legenda.textContent = timerElapsed === 0 ? 'toque em Iniciar' : 'pausado';
+        const duracao = Math.max(1, proximo.seconds - passo.seconds);
+        const feito = Math.min(1, Math.max(0, (timerElapsed - passo.seconds) / duracao));
+        barra.style.width = `${Math.round(feito * 100)}%`;
+    } else {
+        relogio.textContent = formatTime(timerElapsed);
+        legenda.textContent = 'último passo';
+        barra.style.width = '100%';
+    }
+
+    $('foco-total').textContent = `${formatTime(timerElapsed)} de ${ultimo.time}`;
+    if (proximo) {
+        const resumo = proximo.pour !== undefined
+            ? `${proximo.label} · ${proximo.pour}g até ${proximo.target}g`
+            : proximo.desc;
+        $('foco-proximo').innerHTML = `<span>Depois, em ${proximo.time}:</span> ${resumo}`;
+    } else {
+        $('foco-proximo').innerHTML = '<span>Fim do preparo.</span> Depois de provar, conte como ficou.';
+    }
+}
+
+let focoAnterior = null;
+
+function abrirFoco() {
+    if (timerSteps.length === 0) return;
+    focoAnterior = document.activeElement;
+    document.getElementById('foco-overlay').classList.remove('hidden');
+    document.body.classList.add('sem-rolagem');
+    document.addEventListener('keydown', onFocoKeydown);
+    renderFoco();
+    const btn = document.getElementById('foco-start-btn');
+    if (btn) btn.focus();
+    // Já aberto com o preparo rodando, a tela precisa ficar acesa do mesmo jeito
+    if (timerInterval) requestWakeLock();
+}
+
+function fecharFoco() {
+    const el = document.getElementById('foco-overlay');
+    if (!el || el.classList.contains('hidden')) return;
+    el.classList.add('hidden');
+    document.body.classList.remove('sem-rolagem');
+    document.removeEventListener('keydown', onFocoKeydown);
+    if (focoAnterior && focoAnterior.focus) focoAnterior.focus();
+    focoAnterior = null;
+}
+
+// Esc sai; espaço inicia ou pausa, como num player
+function onFocoKeydown(e) {
+    if (e.key === 'Escape') { e.preventDefault(); fecharFoco(); return; }
+    if (e.key === ' ' && document.activeElement && document.activeElement.tagName !== 'BUTTON') {
+        e.preventDefault();
+        toggleTimer();
+    }
+}
+
 function updateTimerHighlight() {
-    let activeIdx = -1;
-    timerSteps.forEach((s, i) => { if (s.seconds <= timerElapsed) activeIdx = i; });
+    const activeIdx = indicePassoAtual();
     document.querySelectorAll('.step-timed').forEach(el => {
         const idx = parseInt(el.dataset.stepIndex);
         el.classList.toggle('step-active', idx === activeIdx);
@@ -215,6 +336,7 @@ function updateTimerHighlight() {
     } else {
         hintEl.textContent = 'Última etapa — bom café!';
     }
+    renderFoco();
 }
 
 function updateTimerDisplay() {
@@ -242,24 +364,25 @@ function startTimer() {
     if (timerInterval || timerSteps.length === 0 || isCountingDown) return;
     ensureAudioReady(); // ainda dentro do clique — é aqui que o celular libera o áudio
     isCountingDown = true;
-    const startBtn = document.getElementById('timer-start-btn');
     const displayEl = document.getElementById('timer-display');
     const hintEl = document.getElementById('timer-next-hint');
-    if (startBtn) startBtn.disabled = true;
-    let count = 3;
-    if (displayEl) displayEl.textContent = String(count);
+    marcarBotoes(undefined, true);
+    contagem = 3;
+    if (displayEl) displayEl.textContent = String(contagem);
     if (hintEl) hintEl.textContent = 'Prepare-se...';
+    renderFoco();
     playCountdownTick();
     countdownInterval = setInterval(() => {
-        count--;
-        if (count > 0) {
-            if (displayEl) displayEl.textContent = String(count);
+        contagem--;
+        if (contagem > 0) {
+            if (displayEl) displayEl.textContent = String(contagem);
+            renderFoco();
             playCountdownTick();
         } else {
             clearInterval(countdownInterval);
             countdownInterval = null;
             isCountingDown = false;
-            if (startBtn) { startBtn.disabled = false; startBtn.textContent = 'Pausar'; }
+            marcarBotoes('Pausar', false);
             if (displayEl) displayEl.textContent = formatTime(timerElapsed);
             playCountdownGo();
             requestWakeLock();
@@ -278,8 +401,8 @@ function pauseTimer() {
     timerInterval = null;
     timerAnchor = null;
     releaseWakeLock();
-    const btn = document.getElementById('timer-start-btn');
-    if (btn) btn.textContent = 'Continuar';
+    marcarBotoes('Continuar');
+    renderFoco();
 }
 
 function toggleTimer() {
@@ -297,8 +420,7 @@ function resetTimer() {
     timerElapsed = 0;
     timerAnchor = null;
     releaseWakeLock();
-    const btn = document.getElementById('timer-start-btn');
-    if (btn) { btn.textContent = 'Iniciar'; btn.disabled = false; }
+    marcarBotoes('Iniciar', false);
     const displayEl = document.getElementById('timer-display');
     if (displayEl) displayEl.textContent = '0:00';
     document.querySelectorAll('.step-timed').forEach(el => el.classList.remove('step-active'));
@@ -323,7 +445,11 @@ document.addEventListener('visibilitychange', () => {
 // do app.js.
 function clearRecipe() {
     document.getElementById('recipe-container').classList.add('hidden');
+    fecharFoco();
     resetTimer();
 }
 
-export { initTimerForSteps, toggleTimer, resetTimer, ensureAudioReady, clearRecipe, wavDoTom };
+export {
+    initTimerForSteps, toggleTimer, resetTimer, ensureAudioReady, clearRecipe, wavDoTom,
+    abrirFoco, fecharFoco,
+};

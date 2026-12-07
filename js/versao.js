@@ -8,10 +8,18 @@
 // A numeração começa em 4, que é onde o CACHE estava quando esta aba nasceu. As
 // entradas anteriores foram reconstruídas do histórico do repositório, por data.
 
-const VERSAO = 4;
+const VERSAO = 5;
 
 // Da mais nova para a mais antiga — é essa a ordem em que a aba Sobre mostra.
 const MUDANCAS = [
+    {
+        versao: 5,
+        data: '2026-12-07',
+        itens: [
+            'Não ficou bom? Depois de calcular, conte como a xícara saiu (azeda, amarga, aguada…) e como escoou: o app explica o que aconteceu e sugere um ajuste por vez, em cliques, graus ou proporção, com um botão que já aplica e refaz a receita. No 4:6 ele usa o balanço e a força do próprio método.',
+            'Modo foco no timer: tela cheia com o passo atual em letra grande (quanto despejar e o alvo na balança), quanto falta para o próximo e qual é ele.'
+        ]
+    },
     {
         versao: 4,
         data: '2026-12-07',

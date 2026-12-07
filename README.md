@@ -13,6 +13,8 @@ Uma calculadora interativa e aplicativo de avaliação para receitas de café co
 - **Receitas de Campeões**: Inclui métodos consagrados como o 4:6 de Tetsu Kasuya (com controles dedicados de força e balanço, que refazem os despejos na hora) e as técnicas de James Hoffmann.
 - **Receitas Customizadas**: Crie, edite e salve suas próprias receitas e passos de extração. Ficam no aparelho e, se você entrar com Google, também no seu Drive.
 - **Assistente de Extração (Timer)**: Acompanhamento passo a passo de cada despejo, com contagem regressiva de 3 segundos antes da largada, beep e vibração a cada etapa e tela mantida acesa durante todo o preparo.
+- **Não ficou bom? Diagnóstico do sabor**: depois de calcular, conte como a xícara saiu (azeda, amarga, aguada, forte demais, adstringente, sem graça) e como escoou em relação ao tempo previsto. O app diz o que provavelmente aconteceu e sugere **um ajuste por vez**, com o número na mão — "de 18 para 16 cliques", "de 93 para 95°C", "proporção de 1:16.7 para 1:15.7" — e um botão que aplica e refaz a receita. No 4:6 do Kasuya ele usa os próprios controles do método (balanço e força).
+- **Modo foco**: o timer em tela cheia com o passo atual em letra grande (quanto despejar e o alvo na balança), a contagem até o próximo passo e o que vem depois — legível de longe, com a chaleira na mão.
 - **Avaliação Sensorial**: Registre notas de prova (Aroma, Doçura, Acidez, Amargor, Sabor, Corpo, Retrogosto) gerando um gráfico de radar interativo, junto de temperatura, moagem e cliques do moedor.
 - **Exportação para Stories**: Gere e baixe imagens otimizadas para Instagram Stories (1080x1920) com os detalhes do preparo, do café e o gráfico de avaliação.
 - **Interface**: Design responsivo, minimalista e com alternância entre Tema Claro e Escuro.
@@ -40,7 +42,8 @@ Nenhuma biblioteca, CDN ou fonte remota — e **nenhuma etapa de build**: os mó
 | `js/receitas.js` | Motor: transforma o descritor de uma receita em passos concretos. Puro. |
 | `js/formato.js` | Formatação e validação (proporção, tempo, escape). Puro. |
 | `js/estado.js` | O que o usuário tem selecionado agora: lê os campos e resolve contra a receita. |
-| `js/timer.js` | Assistente de extração: contagem, beep, vibração e tela acesa. |
+| `js/timer.js` | Assistente de extração: contagem, beep, vibração, tela acesa e modo foco. |
+| `js/diagnostico.js` | Do sintoma ("azedo e escoou rápido") ao ajuste concreto em cliques, graus, proporção ou controles do 4:6. Puro. |
 | `js/cartao.js` | Cartão 1080x1920 e gráfico de radar, em Canvas 2D. |
 | `js/compartilhar.js` | Link com a receita embutida no endereço, e o QR correspondente. |
 | `js/receitas-custom.js` | Construtor, validação e persistência das receitas do usuário. |
@@ -81,7 +84,7 @@ O ID é público; não há chave secreta. O app pede só o escopo `drive.file`, 
 
 ## 🧪 Testes
 
-`tests.html` roda no navegador, sem build nem dependências — sirva a pasta e abra o arquivo. São 1119 testes em duas camadas:
+`tests.html` roda no navegador, sem build nem dependências — sirva a pasta e abra o arquivo. São 1543 testes em duas camadas:
 
-- **Lógica pura**, importada direto dos módulos: a soma dos despejos fechando no alvo em todas as receitas e volumes (também com bypass, quando a câmara da AeroPress não comporta a água), o arredondamento da proporção, a escala das doses, a ida e volta do link de compartilhamento a rejeição de payloads de importação malformados, as regras da sincronia com o Drive, a onda do bipe do timer (cabeçalho, duração, volume e frequência dos três tons) e a amarra entre a versão do app e o `CACHE` do service worker.
-- **Tela**, contra o `index.html` real num iframe: que todo `data-acao` declarado no HTML resolve para uma função (e o inverso, que não há ação órfã no mapa), que um clique de verdade atravessa a delegação e chega ao efeito esperado, a regressão da dose original do autor ao trocar de aparelho e a sincronia de ponta a ponta contra um Drive de mentira.
+- **Lógica pura**, importada direto dos módulos: a soma dos despejos fechando no alvo em todas as receitas e volumes (também com bypass, quando a câmara da AeroPress não comporta a água), o arredondamento da proporção, a escala das doses, a ida e volta do link de compartilhamento a rejeição de payloads de importação malformados, as regras da sincronia com o Drive, a onda do bipe do timer (cabeçalho, duração, volume e frequência dos três tons), a direção e os limites de cada ajuste do diagnóstico do sabor, a presença de todo módulo na lista offline do service worker e a amarra entre a versão do app e o `CACHE` do service worker.
+- **Tela**, contra o `index.html` real num iframe: que todo `data-acao` declarado no HTML resolve para uma função (e o inverso, que não há ação órfã no mapa), que um clique de verdade atravessa a delegação e chega ao efeito esperado, a regressão da dose original do autor ao trocar de aparelho, o diagnóstico aplicando o ajuste e refazendo a receita, o modo foco acompanhando o timer e a sincronia de ponta a ponta contra um Drive de mentira.
