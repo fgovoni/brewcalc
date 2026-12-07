@@ -1269,6 +1269,69 @@ async function rodar(A) {
         }
     }
 
+    // Esconder a receita no meio do arrasto encolhia a página e jogava a tela de volta
+    // no peso de água e grãos. Com a receita na tela, o slider recalcula no lugar.
+    grupo('Doçura e força do Tetsu recalculam a receita na tela');
+    {
+        const d = document.getElementById('app').contentDocument;
+        const w = document.getElementById('app').contentWindow;
+        const clicar = acao => d.querySelector(`[data-acao="${acao}"]`)
+            .dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
+        const mudar = el => el.dispatchEvent(new w.Event('change', { bubbles: true }));
+        const arrastar = (el, v) => { el.value = v; el.dispatchEvent(new w.Event('input', { bubbles: true })); };
+        const aparelho = d.getElementById('device');
+        const receita = d.getElementById('recipe');
+        const balanco = d.getElementById('balance-slider');
+        const forca = d.getElementById('strength-slider');
+        const container = d.getElementById('recipe-container');
+        const despejos = () => Array.from(d.querySelectorAll('#steps .step-desc')).map(el => el.textContent);
+        const antes = { device: aparelho.value, recipe: receita.value, bal: balanco.value, str: forca.value };
+        try {
+            aparelho.value = 'v60';
+            mudar(aparelho);
+            receita.value = 'kasuya';
+            mudar(receita);
+            t('os controles do 4:6 aparecem', !d.getElementById('kasuya-controls').classList.contains('hidden'));
+
+            arrastar(balanco, '3');
+            arrastar(forca, '3');
+            t('sem receita calculada o slider não mostra nada', container.classList.contains('hidden'));
+
+            clicar('calcularReceita');
+            const equilibrado = despejos();
+            t('a receita aparece calculada', !container.classList.contains('hidden'));
+
+            arrastar(balanco, '5');
+            t('mexer na doçura mantém a receita na tela', !container.classList.contains('hidden'));
+            const acido = despejos();
+            t('e refaz os despejos no lugar', acido.join('|') !== equilibrado.join('|'),
+              `${equilibrado[1]} → ${acido[1]}`);
+            t('o rótulo do balanço acompanha', d.getElementById('balance-label').innerText === 'Muito Ácido',
+              d.getElementById('balance-label').innerText);
+            // O último passo do 4:6 é só texto ("Fim da extração"); o alvo final está no
+            // último despejo com peso.
+            const alvoFinal = () => `alvo ${Math.round(parseFloat(d.getElementById('water').value))}g`;
+            t('e o alvo final continua fechando', acido.some(x => x.includes(alvoFinal())),
+              `${alvoFinal()}: ${acido.join(' | ')}`);
+
+            arrastar(forca, '1');
+            t('mexer na força mantém a receita na tela', !container.classList.contains('hidden'));
+            const curta = despejos();
+            t('e tira os despejos extras', curta.length < acido.length, `${acido.length} → ${curta.length}`);
+            t('fechando no alvo também', curta.some(x => x.includes(alvoFinal())),
+              `${alvoFinal()}: ${curta.join(' | ')}`);
+            t('a posição dos sliders fica gravada',
+              JSON.parse(w.localStorage.getItem('brewcalc-settings')).balance === '5');
+        } finally {
+            arrastar(balanco, antes.bal);
+            arrastar(forca, antes.str);
+            aparelho.value = antes.device;
+            mudar(aparelho);
+            receita.value = antes.recipe;
+            mudar(receita);
+        }
+    }
+
     grupo('Helpers de tempo e moagem');
     t('1:30 → 90s', A.parseTimeToSeconds('1:30') === 90);
     t('90s → 1:30', A.formatTime(90) === '1:30');

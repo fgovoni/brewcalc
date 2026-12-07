@@ -764,8 +764,15 @@ const ACOES = {
     cancelarReceita: () => cancelCustomRecipeBuilder(),
     salvarReceita: () => saveCustomRecipe(),
 
-    // Kasuya: força e balanço
-    kasuyaSlider: () => { updateSliders(); clearRecipe(); },
+    // Kasuya: força e balanço. Mexer nos sliders muda os despejos, mas esconder a
+    // receita já calculada encolhia a página no meio do arrasto: a rolagem era presa
+    // no novo fim e a tela voltava para o peso de água e grãos. Com a receita na tela,
+    // recalcula no lugar, e ele vê os despejos mudarem enquanto arrasta.
+    kasuyaSlider: () => {
+        updateSliders();
+        if (document.getElementById('recipe-container').classList.contains('hidden')) clearRecipe();
+        else generateRecipe();
+    },
 
     // Receita e timer
     calcularReceita: () => generateRecipe(),
