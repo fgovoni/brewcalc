@@ -34,7 +34,7 @@ carregado no iframe. Precisa ser servido por http(s): módulo ES não abre por <
 // Importa o que é puro sem passar pelo app: se um teste de cálculo quebrar, o
 // problema está no módulo, não na tela.
 import { escapeHtml, clicksToGrindLevel, formatTime, parseTimeToSeconds, formatRatio, clampToInput, dataPorExtenso } from './js/formato.js';
-import { VERSAO, DATA, RELEASES, versaoNoTexto } from './js/versao.js';
+import { VERSAO, DATA, MUDANCAS_URL, versaoNoTexto } from './js/versao.js';
 import { renderRecipeSteps, passosComBypass, posicaoAdaptada, construtorNaPosicao, getRecipeTemp, buildCustomRecipeObject, temMeta, normalizeCustomRecipe } from './js/receitas.js';
 import { deviceData } from './js/receitas-dados.js';
 import { toBase64Url, buildRecipeShareUrl, decodeRecipeFromParam, generateRecipeQR } from './js/compartilhar.js';
@@ -1343,7 +1343,7 @@ async function rodar(A) {
     {
         t('a versão é um inteiro positivo', Number.isInteger(VERSAO) && VERSAO > 0, String(VERSAO));
         t('a data está no formato ISO', /^\d{4}-\d{2}-\d{2}$/.test(DATA), DATA);
-        t('as releases ficam no GitHub do projeto', RELEASES === 'https://github.com/fgovoni/brewcalc/releases', RELEASES);
+        t('o histórico fica no CHANGELOG do projeto', MUDANCAS_URL === 'https://github.com/fgovoni/brewcalc/blob/main/CHANGELOG.md', MUDANCAS_URL);
 
         t('a data sai por extenso', dataPorExtenso('2026-12-07') === '7 de dezembro de 2026',
           dataPorExtenso('2026-12-07'));
@@ -1383,8 +1383,8 @@ async function rodar(A) {
               d.getElementById('sobre-versao').textContent.startsWith(`Versão ${VERSAO} ·`),
               d.getElementById('sobre-versao').textContent);
             t('o histórico não mora mais no app', !d.getElementById('sobre-mudancas'));
-            t('o link leva às releases', d.getElementById('sobre-releases').href === RELEASES,
-              d.getElementById('sobre-releases').href);
+            t('o link leva ao histórico', d.getElementById('sobre-historico').href === MUDANCAS_URL,
+              d.getElementById('sobre-historico').href);
             const status = d.getElementById('sobre-atualizacao');
             await esperar(600);
             t('confere e diz que é a mais recente', status.textContent === '✓ É a versão mais recente.',

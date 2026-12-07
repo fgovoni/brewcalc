@@ -5,12 +5,12 @@
 // assim a versão mostrada na tela não tem como divergir do que está no ar, e subir a
 // versão passa a limpar o cache antigo por construção.
 //
-// O que mudou em cada versão fica nas releases do GitHub (uma por versão, com tag
-// vN), não no app: a tela só precisa dizer qual versão está aberta.
+// O que mudou em cada versão fica no CHANGELOG.md do repositório (e cada versão tem
+// uma tag vN), não no app: a tela só precisa dizer qual versão está aberta.
 
 const VERSAO = 7;
 const DATA = '2026-12-07';
-const RELEASES = 'https://github.com/fgovoni/brewcalc/releases';
+const MUDANCAS_URL = 'https://github.com/fgovoni/brewcalc/blob/main/CHANGELOG.md';
 
 // Lê o número de dentro do texto do versao.js publicado — é como a aba Sobre
 // descobre se existe versão mais nova no ar do que a que está aberta.
@@ -19,4 +19,4 @@ function versaoNoTexto(texto) {
     return m ? Number(m[1]) : null;
 }
 
-export { VERSAO, DATA, RELEASES, versaoNoTexto };
+export { VERSAO, DATA, MUDANCAS_URL, versaoNoTexto };

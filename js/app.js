@@ -10,7 +10,7 @@ import {
     escapeHtml, clicksToGrindLevel, formatTime, parseTimeToSeconds,
     formatRatio, clampToInput, formatDateBR, dataPorExtenso, numeroValido, textoValido,
 } from './formato.js';
-import { VERSAO, DATA, RELEASES, versaoNoTexto } from './versao.js';
+import { VERSAO, DATA, MUDANCAS_URL, versaoNoTexto } from './versao.js';
 import {
     passosComBypass, posicaoAdaptada, construtorNaPosicao,
     getDefaultClicks, getRecipeTemp, getDefaultTemp,
@@ -751,11 +751,11 @@ function switchTab(tab) {
 }
 
 // A aba Sobre não depende de nada da tela: monta uma vez na abertura, a partir do
-// js/versao.js. O histórico de mudanças mora nas releases do GitHub.
+// js/versao.js. O histórico de mudanças mora no CHANGELOG.md do repositório.
 function renderSobre() {
     document.getElementById('sobre-versao').textContent =
         `Versão ${VERSAO} · ${dataPorExtenso(DATA)}`;
-    document.getElementById('sobre-releases').href = RELEASES;
+    document.getElementById('sobre-historico').href = MUDANCAS_URL;
 }
 
 // Diz se a versão aberta é a que está no ar. Busca o versao.js publicado com um
